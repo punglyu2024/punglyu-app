@@ -54,18 +54,20 @@ const PRIVACY = `<dl>
 const nick = (n) => { n = (n || '?').trim(); return n.length >= 3 ? n[1] : n[0]; };   // 김민준 → 민
 const dday = (d) => Math.round((new Date(d + 'T00:00:00') - new Date(ymd(new Date()) + 'T00:00:00')) / 864e5);
 const ddayTag = (d) => { const n = dday(d); return n < 0 ? '<span class="dday end">마감</span>' : `<span class="dday ${n <= 7 ? 'hot' : ''}">${n ? 'D-' + n : 'D-day'}</span>`; };
-const isSchoolMail = (e) => /\.(ac\.kr|edu)$/i.test(e.split('@')[1] || '');
+const OWNER_MAIL = 'artforsoul@shingu.ac.kr';   // 최고 관리자(지도교수). 학교 메일이지만 예외
+const isSchoolMail = (e) => e !== OWNER_MAIL && /\.(ac\.kr|edu)$/i.test(e.split('@')[1] || '');
+const ROLE_NAME = { member: '부원', admin: '관리자', owner: '최고 관리자' };
 
 // ---------- 자료 통로: 실제(Supabase) / 체험(메모리) 두 가지가 같은 모양 ----------
 const DEMO = new URLSearchParams(location.search).has('demo') || !SUPABASE_KEY;
 let api;
 if (DEMO) {
   $('#demo').hidden = false;
-  $('#demo').textContent = '체험 모드 · 저장되지 않습니다 · 인증번호는 아무 6자리 · punglyu2024@gmail.com 은 관리자';
+  $('#demo').textContent = '체험 모드 · 저장되지 않습니다 · 인증번호는 아무 6자리 · artforsoul@shingu.ac.kr 은 최고 관리자';
   const now = Date.now(), d = (n) => new Date(now - n * 864e5).toISOString(), at = (n, h) => { const x = new Date(now + n * 864e5); x.setHours(h, 0, 0, 0); return x.toISOString(); };
   const dl = (n) => ymd(new Date(now + n * 864e5));
   const rows = [
-    { id: 'a', email: 'punglyu2024@gmail.com', name: '황하민', student_no: '', entry_year: 2024, school_status: '재학', phone: '010-0000-0000', position: '지도교수', status: 'active', role: 'admin', created_at: d(30), user_id: 'u-a' },
+    { id: 'a', email: 'artforsoul@shingu.ac.kr', name: '황하민', student_no: '', entry_year: 2024, school_status: '재학', phone: '010-0000-0000', position: '지도교수', status: 'active', role: 'owner', created_at: d(30), user_id: 'u-a' },
     { id: 'b', email: 'minjun@gmail.com', name: '김민준', student_no: '2023123456', entry_year: 2023, school_status: '재학', phone: '010-1111-2222', position: '회장', status: 'active', role: 'member', created_at: d(20), user_id: 'u-b' },
     { id: 'c', email: 'seoyeon@naver.com', name: '이서연', student_no: '2024123456', entry_year: 2024, school_status: '재학', phone: '010-3333-4444', position: '', status: 'active', role: 'member', created_at: d(12), user_id: 'u-c' },
     { id: 'd', email: 'junho@gmail.com', name: '박준호', student_no: '2022123456', entry_year: 2022, school_status: '졸업', phone: '010-5555-6666', position: '', status: 'active', role: 'member', created_at: d(9), user_id: 'u-d' },
@@ -171,7 +173,8 @@ if (DEMO) {
 
 // ---------- 상태와 라우터 ----------
 let user = null, me = null;   // user: 로그인 계정, me: 명부의 내 줄
-const isAdmin = () => me?.role === 'admin' && me?.status === 'active';
+const isAdmin = () => ['admin', 'owner'].includes(me?.role) && me?.status === 'active';
+const isOwner = () => me?.role === 'owner' && me?.status === 'active';
 const active = () => me?.status === 'active';
 const hasPw = () => !!user?.user_metadata?.has_password;
 async function load() { user = await api.session(); me = user ? await api.myRow() : null; }
@@ -547,7 +550,7 @@ function soonPage(title, icon, text) {
 // ---------- 내 정보 · 관리자 ----------
 function mePage() {
   view.innerHTML = `${top('내 정보')}
-    <div class="card"><div class="who" style="margin-bottom:12px"><span class="av y" style="width:44px;height:44px;font-size:17px">${esc(nick(me.name))}</span><div><b style="font-size:17px">${esc(me.name)}</b> ${me.position ? `<span class="tag y">${esc(me.position)}</span>` : ''}<div class="small muted">${esc(me.entry_year)} 입부 · ${esc(me.school_status)}</div></div></div>
+    <div class="card"><div class="who" style="margin-bottom:12px"><span class="av y" style="width:44px;height:44px;font-size:17px">${esc(nick(me.name))}</span><div><b style="font-size:17px">${esc(me.name)}</b> ${me.position ? `<span class="tag y">${esc(me.position)}</span>` : ''}${me.role === 'member' ? '' : `<span class="tag">${ROLE_NAME[me.role]}</span>`}<div class="small muted">${esc(me.entry_year)} 입부 · ${esc(me.school_status)}</div></div></div>
       <dl class="kv"><dt>학번</dt><dd>${esc(me.student_no) || '-'}</dd><dt>휴대전화</dt><dd>${esc(me.phone)}</dd><dt>이메일</dt><dd>${esc(me.email)}</dd></dl>
       <div class="btns" style="margin-top:14px"><a class="btn ghost sm" href="#/edit">고치기</a><a class="btn ghost sm" href="#/password">비밀번호 바꾸기</a><button class="btn ghost sm" id="out">로그아웃</button></div></div>
     <p class="small muted">휴대전화·학번·이메일은 나와 관리자만 봅니다. <a href="#/privacy">개인정보 안내</a></p>
@@ -575,7 +578,7 @@ async function approvals() {
   });
 }
 const COLS = [['name', '이름'], ['position', '직함'], ['entry_year', '입부 연도'], ['school_status', '재학 구분'], ['student_no', '학번'], ['phone', '휴대전화'], ['email', '이메일'], ['status', '상태'], ['role', '관리자'], ['created_at', '신청일']];
-const cell = (r, k) => k === 'status' ? STATUS[r[k]] : k === 'role' ? (r[k] === 'admin' ? '관리자' : '') : k === 'created_at' ? day(r[k]) : r[k] ?? '';
+const cell = (r, k) => k === 'status' ? STATUS[r[k]] : k === 'role' ? (r[k] === 'member' ? '' : ROLE_NAME[r[k]]) : k === 'created_at' ? day(r[k]) : r[k] ?? '';
 async function roster() {
   const rows = await api.list();
   view.innerHTML = `${backTop('#/me', `부원 명부 · ${rows.length}명`)}
@@ -590,7 +593,7 @@ async function roster() {
     list = rows.filter((r) => (!yr || String(r.entry_year) === yr) && (!ss || r.school_status === ss) && (!q || [r.name, r.student_no, r.phone, r.email].some((x) => x?.toLowerCase().includes(q))))
       .sort((a, b) => (a.status !== 'active') - (b.status !== 'active') || a.entry_year - b.entry_year || a.name.localeCompare(b.name, 'ko'));
     $('#cnt').textContent = `${list.length}명`;
-    $('#tb').innerHTML = list.map((r) => `<a class="row" href="#/admin/m/${r.id}"><span class="av ${r.role === 'admin' ? 'y' : ''}">${esc(nick(r.name))}</span><span class="tt">${esc(r.name)} ${r.position ? `<span class="tag y">${esc(r.position)}</span>` : ''}
+    $('#tb').innerHTML = list.map((r) => `<a class="row" href="#/admin/m/${r.id}"><span class="av ${r.role === 'member' ? '' : 'y'}">${esc(nick(r.name))}</span><span class="tt">${esc(r.name)} ${r.position ? `<span class="tag y">${esc(r.position)}</span>` : ''}
       <div class="small muted" style="font-weight:400">${esc(r.entry_year)} 입부 · ${esc(r.school_status)} · ${esc(r.phone)}</div></span>${r.status === 'active' ? '' : `<span class="tag g">${STATUS[r.status]}</span>`}</a>`).join('') || '<div class="empty">해당하는 부원이 없습니다.</div>';
   };
   ['q', 'yr', 'ss'].forEach((id) => $('#' + id).oninput = draw);
@@ -612,13 +615,13 @@ async function memberEdit(id) {
     <div class="row2"><label>재학 구분<select name="school_status">${SCHOOL.map((s) => `<option ${s === r.school_status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
     <label>상태<select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
     <div class="row2"><label>직함<select name="position">${POSITIONS.map((p) => `<option value="${p}" ${p === r.position ? 'selected' : ''}>${p || '없음'}</option>`).join('')}</select></label>
-    <label>권한<select name="role"><option value="member">부원</option><option value="admin" ${r.role === 'admin' ? 'selected' : ''}>관리자</option></select></label></div>
-    <p class="small muted">관리자는 가입 승인·명부·공지·일정을 맡습니다. 회장을 정하면 직함 '회장'과 권한 '관리자'를 함께 주세요.</p>
-    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">저장</button></form>`;
+    <label>권한<select name="role" ${isOwner() ? '' : 'disabled'}>${Object.entries(ROLE_NAME).filter(([k]) => k !== 'owner' || r.role === 'owner').map(([k, v]) => `<option value="${k}" ${k === r.role ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+    <p class="small muted">관리자는 가입 승인·명부·공지·일정을 맡습니다. 관리자 지정·해제는 최고 관리자만 할 수 있습니다. 회장을 정하면 직함 '회장'과 권한 '관리자'를 함께 주세요.</p>
+    <p class="err" id="msg" role="alert">${r.role === 'owner' && !isOwner() ? '최고 관리자 정보는 본인만 고칠 수 있습니다.' : ''}</p><button class="btn full" id="go" ${r.role === 'owner' && !isOwner() ? 'disabled' : ''}>저장</button></form>`;
   const f = $('#f');
   f.onsubmit = async (e) => {
     e.preventDefault();
-    if (r.id === me.id && f.role.value !== 'admin' && !confirm('내 관리자 권한을 빼면 이 화면에 다시 못 들어옵니다. 계속할까요?')) return;
+    if (r.id === me.id && f.role.value === 'member' && !confirm('내 관리자 권한을 빼면 이 화면에 다시 못 들어옵니다. 계속할까요?')) return;
     $('#go').disabled = true;
     try {
       await api.save(id, { name: f.name.value.trim(), student_no: f.student_no.value.trim(), entry_year: +f.entry_year.value, phone: f.phone.value.trim(), school_status: f.school_status.value, status: f.status.value, position: f.position.value, role: f.role.value });

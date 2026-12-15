@@ -168,7 +168,6 @@ create policy apps_upd on public.recruit_apps for update to authenticated
 create policy apps_del on public.recruit_apps for delete to authenticated
   using (member_id = public.my_id() or public.is_admin() or exists (select 1 from public.recruits r where r.id = recruit_id and r.author_id = public.my_id()));
 
--- ========== 첫 관리자 지정 ==========
--- 앱에서 punglyu2024@gmail.com 으로 먼저 가입 신청을 한 뒤, SQL Editor 에서 한 번 실행:
--- update public.members set status = 'active', role = 'admin', position = '지도교수' where email = 'punglyu2024@gmail.com';
--- 회장은 앱의 [명부] 화면에서 관리자가 직함 '회장' + 관리자 권한을 주면 됨.
+-- ========== 최고 관리자 ==========
+-- 이어서 002_최고관리자.sql 을 Run. artforsoul@shingu.ac.kr 로 가입하면 바로 최고 관리자·지도교수가 된다.
+-- 회장은 앱의 [명부] 화면에서 최고 관리자가 직함 '회장' + 권한 '관리자'를 주면 됨.
