@@ -211,9 +211,14 @@ const top = (title, right = '') => `<div class="top"><h1 style="margin:0">${titl
 const backTop = (href, title) => `<div class="top"><a class="round" href="${href}" aria-label="뒤로">${ic('back')}</a><b style="flex:1;margin-left:10px;font-size:17px">${title}</b></div>`;
 
 async function route() {
-  const h = location.hash || '#/';
   scrollTo(0, 0);
-  try {
+  try { await page(); }   // await 해야 화면 함수의 오류가 아래 catch 로 온다
+  catch (e) { console.error(e); view.innerHTML = `<h1>문제가 생겼습니다</h1><p class="err">${esc(e.message)}</p><p><a class="btn ghost" href="#/">처음으로</a></p>`; }
+  finally { tabs(); }
+}
+async function page() {
+  const h = location.hash || '#/';
+  {
     if (h === '#/privacy') return privacyPage();
     if (!user) return h === '#/login' ? pwLoginPage() : loginPage();
     if (h === '#/login') { location.replace('#/'); return; }
@@ -233,8 +238,7 @@ async function route() {
     if (a === 'me') return mePage();
     if (a === 'admin' && isAdmin()) return b === 'list' ? roster() : b === 'm' ? memberEdit(h.split('/')[3]) : approvals();
     return home();
-  } catch (e) { console.error(e); view.innerHTML = `<h1>문제가 생겼습니다</h1><p class="err">${esc(e.message)}</p><p><a class="btn ghost" href="#/">처음으로</a></p>`; }
-  finally { tabs(); }
+  }
 }
 addEventListener('hashchange', route);
 const go = (h) => { if (location.hash === h) route(); else location.hash = h; };
@@ -358,7 +362,7 @@ async function signOut() { await api.signOut(); user = me = null; go('#/'); }
 
 // ---------- 홈: 다가오는 일정 · 공지 · 이번 달 일정 ----------
 async function home() {
-  const [ns, evs, ts] = await Promise.all([api.notices(), api.events(), api.talks()]);
+  const [ns, evs, ts] = await Promise.all([api.notices(), api.events(), api.talks().catch((e) => { console.error(e); return []; })]);   // 소통이 안 돼도 홈은 뜨게
   const now = new Date(), month = ymd(now).slice(0, 7);
   const next = evs.filter((e) => new Date(e.starts_at) >= now).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const thisMonth = next.filter((e) => ymd(e.starts_at).slice(0, 7) === month);
