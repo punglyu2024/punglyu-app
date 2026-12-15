@@ -1,0 +1,648 @@
+// 風流 PUNGLYU 동아리 앱 (1차: 가입·명부 · 공지 · 일정 · 공모전 · 팀원 모집). 빌드 없는 단일 페이지, 주소는 #/...
+// 체험 모드: config.js 에 키가 없거나 주소 끝에 ?demo=1 → 서버 없이 가짜 자료 (저장 안 됨)
+// 틀은 한국무인항공기술협회 앱(~/한국무인항공기술협회/app/www/app.js)과 같다.
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const view = $('#view');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+const day = (d) => d ? new Date(d).toLocaleDateString('ko-KR') : '';
+const md = (d) => { const x = new Date(d); return `${x.getMonth() + 1}.${String(x.getDate()).padStart(2, '0')}`; };
+const when = (d) => { const x = new Date(d); return `${x.getMonth() + 1}월 ${x.getDate()}일(${WD[x.getDay()]}) ${x.getHours() < 12 ? '오전' : '오후'} ${x.getHours() % 12 || 12}시${x.getMinutes() ? ` ${x.getMinutes()}분` : ''}`; };
+const ymd = (d) => new Date(d).toLocaleDateString('sv-SE');   // 2026-12-15 (기기 시간대)
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2500); }
+
+// ---------- 선 아이콘(2D). 쓰는 법: ic('bell') ----------
+const ICONS = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  trophy: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
+  link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  video: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/>',
+  cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/>',
+  pen: '<path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
+  drone: '<circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/><path d="M7 7l2 2M17 7l-2 2M7 17l2-2M17 17l-2-2"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/>',
+  star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/>',
+  dot: '<circle cx="12" cy="12" r="3"/>',
+};
+const ic = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ICONS.dot}</svg>`;
+const MARK = `<img src="logo.svg" alt="">`;
+
+// ---------- 정해 둔 값 ----------
+const ROLES = [['촬영', 'video'], ['편집', 'cut'], ['드론 조종', 'drone'], ['기획', 'pen'], ['음악·음향', 'music'], ['출연', 'mic'], ['디자인', 'star']];
+const roleIc = (r) => ic((ROLES.find((x) => x[0] === r) || [])[1] || 'dot', 'sm');
+const FIELDS = ['영상', '드론', '사진', '기타'];
+const KINDS = ['촬영', '모임', '공모전', '행사', '기타'];
+const SCHOOL = ['재학', '휴학', '졸업'];
+const STATUS = { pending: '승인 대기', active: '활동', inactive: '비활동', rejected: '반려' };
+const POSITIONS = ['', '지도교수', '회장', '부회장', '총무', '기획부장', '촬영부장', '편집부장', '드론부장', '홍보부장'];
+const PRIVACY = `<dl>
+  <dt>수집 항목</dt><dd>[필수] 이름, 이메일(개인 메일), 학번, 입부 연도, 재학·휴학·졸업 구분, 휴대전화</dd>
+  <dt>이용 목적</dt><dd>동아리 부원 확인과 명부 관리, 공지·단체 메일 안내, 공모전·촬영 팀 구성 연락</dd>
+  <dt>누가 보나요</dt><dd>휴대전화·학번·이메일은 본인과 관리자(지도교수·회장)만 봅니다. 다른 부원에게는 이름·입부 연도·재학 구분·직함만 보입니다.</dd>
+  <dt>보유 기간</dt><dd>탈퇴할 때까지 (탈퇴 뒤 지체 없이 파기)</dd>
+  <dt>거부 권리</dt><dd>동의를 거부할 수 있으나, 거부하면 가입이 되지 않습니다.</dd></dl>`;
+const nick = (n) => { n = (n || '?').trim(); return n.length >= 3 ? n[1] : n[0]; };   // 김민준 → 민
+const dday = (d) => Math.round((new Date(d + 'T00:00:00') - new Date(ymd(new Date()) + 'T00:00:00')) / 864e5);
+const ddayTag = (d) => { const n = dday(d); return n < 0 ? '<span class="dday end">마감</span>' : `<span class="dday ${n <= 7 ? 'hot' : ''}">${n ? 'D-' + n : 'D-day'}</span>`; };
+const isSchoolMail = (e) => /\.(ac\.kr|edu)$/i.test(e.split('@')[1] || '');
+
+// ---------- 자료 통로: 실제(Supabase) / 체험(메모리) 두 가지가 같은 모양 ----------
+const DEMO = new URLSearchParams(location.search).has('demo') || !SUPABASE_KEY;
+let api;
+if (DEMO) {
+  $('#demo').hidden = false;
+  $('#demo').textContent = '체험 모드 · 저장되지 않습니다 · 인증번호는 아무 6자리 · punglyu2024@gmail.com 은 관리자';
+  const now = Date.now(), d = (n) => new Date(now - n * 864e5).toISOString(), at = (n, h) => { const x = new Date(now + n * 864e5); x.setHours(h, 0, 0, 0); return x.toISOString(); };
+  const dl = (n) => ymd(new Date(now + n * 864e5));
+  const rows = [
+    { id: 'a', email: 'punglyu2024@gmail.com', name: '황하민', student_no: '', entry_year: 2024, school_status: '재학', phone: '010-0000-0000', position: '지도교수', status: 'active', role: 'admin', created_at: d(30), user_id: 'u-a' },
+    { id: 'b', email: 'minjun@gmail.com', name: '김민준', student_no: '2023123456', entry_year: 2023, school_status: '재학', phone: '010-1111-2222', position: '회장', status: 'active', role: 'member', created_at: d(20), user_id: 'u-b' },
+    { id: 'c', email: 'seoyeon@naver.com', name: '이서연', student_no: '2024123456', entry_year: 2024, school_status: '재학', phone: '010-3333-4444', position: '', status: 'active', role: 'member', created_at: d(12), user_id: 'u-c' },
+    { id: 'd', email: 'junho@gmail.com', name: '박준호', student_no: '2022123456', entry_year: 2022, school_status: '졸업', phone: '010-5555-6666', position: '', status: 'active', role: 'member', created_at: d(9), user_id: 'u-d' },
+    { id: 'e', email: 'haeun@gmail.com', name: '최하은', student_no: '2025123456', entry_year: 2025, school_status: '재학', phone: '010-7777-8888', position: '', status: 'pending', role: 'member', apply_note: '드론 자격증 준비 중입니다!', created_at: d(1), user_id: 'u-e' },
+  ];
+  const notices = [
+    { id: 'n1', title: '2027 신입 부원 모집 안내', body: '3월 2일부터 2주간 모집합니다.\n앱으로 가입 신청을 받습니다.', pinned: true, created_at: d(1) },
+    { id: 'n2', title: '드론 비행 승인 신청 방법', body: '드론원스톱 민원서비스에서 비행 승인을 먼저 받으세요.', pinned: false, created_at: d(5) },
+    { id: 'n3', title: '장비 대여 규칙이 바뀌었습니다', body: '대여는 하루 전까지 총무에게 신청합니다.', pinned: false, created_at: d(12) },
+  ];
+  const events = [
+    { id: 'e1', title: '한강 야경 드론 출사', starts_at: at(5, 17), place: '여의도 한강공원', kind: '촬영', note: '' },
+    { id: 'e2', title: '송년 상영회', starts_at: at(12, 18), place: '학생회관 소극장', kind: '모임', note: '' },
+    { id: 'e3', title: '신입 부원 OT', starts_at: at(80, 14), place: '동아리방', kind: '행사', note: '' },
+  ];
+  const contests = [
+    { id: 'k1', title: '청소년 숏폼 영상 공모전', organizer: '문화체육관광부', field: '영상', deadline: dl(5), prize: '대상 300만원', url: 'https://example.com', note: '60초 이내 세로 영상.', solo: false, author_id: 'b', created_at: d(3) },
+    { id: 'k2', title: '대한민국 드론 영상제', organizer: '한국드론협회', field: '드론', deadline: dl(18), prize: '상금 총 1천만원', url: '', note: '', solo: false, author_id: 'd', created_at: d(6) },
+    { id: 'k3', title: '우리 동네 풍경 사진전', organizer: '○○시청', field: '사진', deadline: dl(32), prize: '', url: '', note: '', solo: true, author_id: 'c', created_at: d(8) },
+  ];
+  const joins = [{ contest_id: 'k1', member_id: 'b' }, { contest_id: 'k1', member_id: 'c' }, { contest_id: 'k2', member_id: 'd' }, { contest_id: 'k2', member_id: 'a' }];
+  const recruits = [
+    { id: 'r1', contest_id: 'k1', title: '60초 다큐 같이 만들 사람 구해요', body: '기획·대본은 제가 합니다. 주말 이틀 촬영, 편집은 같이 나눠요.', roles: ['촬영', '편집', '기획'], closed: false, author_id: 'b', created_at: d(2) },
+    { id: 'r2', contest_id: 'k2', title: '드론 조종 가능한 분 찾습니다', body: '국가자격 있으면 좋아요. 강원도 1박 2일 촬영 예정.', roles: ['드론 조종', '음악·음향'], closed: false, author_id: 'd', created_at: d(4) },
+  ];
+  const apps = [{ recruit_id: 'r1', member_id: 'c', role: '기획', note: '대본 써 봤어요', status: '함께함', created_at: d(1) }];
+  let me = null; const nid = () => crypto.randomUUID(), stamp = () => new Date().toISOString();
+  const myId = () => rows.find((r) => r.user_id === me?.id)?.id;
+  api = {
+    session: async () => me, sendCode: async () => {}, verify: async (email) => { me = { email: email.toLowerCase(), id: rows.find((r) => r.email === email.toLowerCase())?.user_id || 'u-' + email }; },
+    signOut: async () => { me = null; },
+    signInPw: async (email, pw) => { const r = rows.find((x) => x.email === email && x.pw === pw); if (!r) throw new Error('Invalid login credentials'); me = { email, id: r.user_id, user_metadata: { has_password: true } }; },
+    setPw: async (pw) => { const r = rows.find((x) => x.user_id === me.id); if (r) r.pw = pw; me.user_metadata = { has_password: true }; },
+    myRow: async () => { const r = rows.find((x) => x.user_id === me.id); return r ? { ...r } : null; },
+    apply: async (r) => { rows.push({ ...r, id: nid(), email: me.email, user_id: me.id, status: 'pending', role: 'member', position: '', created_at: stamp() }); },
+    saveMe: async (id, p) => Object.assign(rows.find((r) => r.id === id), p),
+    list: async () => rows.map((r) => ({ ...r })),
+    get: async (id) => ({ ...rows.find((r) => r.id === id) }),
+    save: async (id, p) => Object.assign(rows.find((x) => x.id === id), p),
+    people: async () => rows.filter((r) => r.status === 'active').map(({ id, name, entry_year, school_status, position }) => ({ id, name, entry_year, school_status, position })),
+    notices: async () => notices.map((x) => ({ ...x })),
+    addNotice: async (p) => { notices.push({ ...p, id: nid(), created_at: stamp() }); },
+    delNotice: async (id) => { notices.splice(notices.findIndex((x) => x.id === id), 1); },
+    events: async () => events.map((x) => ({ ...x })),
+    addEvent: async (p) => { events.push({ ...p, id: nid() }); },
+    delEvent: async (id) => { events.splice(events.findIndex((x) => x.id === id), 1); },
+    contests: async () => contests.map((x) => ({ ...x })),
+    addContest: async (p) => { const x = { ...p, id: nid(), author_id: myId(), created_at: stamp() }; contests.push(x); return x; },
+    delContest: async (id) => { contests.splice(contests.findIndex((x) => x.id === id), 1); },
+    joins: async () => joins.map((x) => ({ ...x })),
+    join: async (cid) => { joins.push({ contest_id: cid, member_id: myId() }); },
+    unjoin: async (cid) => { joins.splice(joins.findIndex((x) => x.contest_id === cid && x.member_id === myId()), 1); },
+    recruits: async () => recruits.map((x) => ({ ...x })),
+    addRecruit: async (p) => { const x = { ...p, id: nid(), closed: false, author_id: myId(), created_at: stamp() }; recruits.push(x); return x; },
+    saveRecruit: async (id, p) => Object.assign(recruits.find((x) => x.id === id), p),
+    delRecruit: async (id) => { recruits.splice(recruits.findIndex((x) => x.id === id), 1); },
+    apps: async () => apps.map((x) => ({ ...x })),
+    applyRecruit: async (rid, role, note) => { apps.push({ recruit_id: rid, member_id: myId(), role, note, status: '지원', created_at: stamp() }); },
+    setApp: async (rid, mid, status) => { apps.find((x) => x.recruit_id === rid && x.member_id === mid).status = status; },
+    unapply: async (rid) => { apps.splice(apps.findIndex((x) => x.recruit_id === rid && x.member_id === myId()), 1); },
+  };
+} else {
+  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm');
+  const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+  const ok = ({ data, error }) => { if (error) throw error; return data; };
+  api = {
+    session: async () => (await sb.auth.getSession()).data.session?.user || null,
+    sendCode: async (email) => ok(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })),
+    verify: async (email, token) => ok(await sb.auth.verifyOtp({ email, token, type: 'email' })),
+    signOut: () => sb.auth.signOut(),
+    signInPw: async (email, password) => ok(await sb.auth.signInWithPassword({ email, password })),
+    setPw: async (password) => { const d = ok(await sb.auth.updateUser({ password, data: { has_password: true } })); user = d.user; },
+    // 관리자는 명부 전체를 읽으므로 반드시 내 user_id 로 거른다(교훈: maybeSingle 다중 행 오류)
+    myRow: async () => { const uid = (await sb.auth.getSession()).data.session?.user.id; return ok(await sb.from('members').select('*').eq('user_id', uid).maybeSingle()); },
+    apply: async (r) => ok(await sb.from('members').insert({ ...r, email: (await api.session()).email })),
+    saveMe: async (id, p) => ok(await sb.from('members').update(p).eq('id', id)),
+    list: async () => ok(await sb.from('members').select('*').order('created_at', { ascending: false }).range(0, 4999)),
+    get: async (id) => ok(await sb.from('members').select('*').eq('id', id).single()),
+    save: async (id, p) => ok(await sb.from('members').update(p).eq('id', id)),
+    people: async () => ok(await sb.from('people').select('*').range(0, 4999)),
+    notices: async () => ok(await sb.from('notices').select('*').order('created_at', { ascending: false }).limit(200)),
+    addNotice: async (p) => ok(await sb.from('notices').insert(p)),
+    delNotice: async (id) => ok(await sb.from('notices').delete().eq('id', id)),
+    events: async () => ok(await sb.from('events').select('*').order('starts_at').limit(500)),
+    addEvent: async (p) => ok(await sb.from('events').insert(p)),
+    delEvent: async (id) => ok(await sb.from('events').delete().eq('id', id)),
+    contests: async () => ok(await sb.from('contests').select('*').order('deadline').limit(500)),
+    addContest: async (p) => ok(await sb.from('contests').insert(p).select().single()),
+    delContest: async (id) => ok(await sb.from('contests').delete().eq('id', id)),
+    joins: async () => ok(await sb.from('contest_joins').select('contest_id,member_id').range(0, 4999)),
+    join: async (cid) => ok(await sb.from('contest_joins').insert({ contest_id: cid })),
+    unjoin: async (cid) => ok(await sb.from('contest_joins').delete().eq('contest_id', cid).eq('member_id', me.id)),
+    recruits: async () => ok(await sb.from('recruits').select('*').order('created_at', { ascending: false }).limit(500)),
+    addRecruit: async (p) => ok(await sb.from('recruits').insert(p).select().single()),
+    saveRecruit: async (id, p) => ok(await sb.from('recruits').update(p).eq('id', id)),
+    delRecruit: async (id) => ok(await sb.from('recruits').delete().eq('id', id)),
+    apps: async () => ok(await sb.from('recruit_apps').select('*').range(0, 4999)),
+    applyRecruit: async (rid, role, note) => ok(await sb.from('recruit_apps').insert({ recruit_id: rid, role, note })),
+    setApp: async (rid, mid, status) => ok(await sb.from('recruit_apps').update({ status }).eq('recruit_id', rid).eq('member_id', mid)),
+    unapply: async (rid) => ok(await sb.from('recruit_apps').delete().eq('recruit_id', rid).eq('member_id', me.id)),
+  };
+}
+
+// ---------- 상태와 라우터 ----------
+let user = null, me = null;   // user: 로그인 계정, me: 명부의 내 줄
+const isAdmin = () => me?.role === 'admin' && me?.status === 'active';
+const active = () => me?.status === 'active';
+const hasPw = () => !!user?.user_metadata?.has_password;
+async function load() { user = await api.session(); me = user ? await api.myRow() : null; }
+let people = {};   // id → {name, entry_year, …} (부원끼리 보이는 정보만)
+async function loadPeople() { people = Object.fromEntries((await api.people()).map((p) => [p.id, p])); }
+const pname = (id) => people[id]?.name || '(나간 부원)';
+
+const TABS = [['#/', '홈', 'home'], ['#/c', '공모전', 'trophy'], ['#/photos', '사진', 'image'], ['#/talk', '소통', 'chat'], ['#/me', '내 정보', 'user']];
+function tabs() {
+  const h = location.hash || '#/', el = $('#tabs');
+  el.hidden = !active();
+  if (el.hidden) return;
+  const cur = TABS.slice(1).find(([href]) => h.startsWith(href) || (href === '#/c' && h.startsWith('#/r')) || (href === '#/me' && h.startsWith('#/admin')))?.[0] || '#/';
+  el.innerHTML = TABS.map(([href, t, k]) => `<a href="${href}" class="${href === cur ? 'on' : ''}" ${href === cur ? 'aria-current="page"' : ''}><i>${ic(k)}</i>${t}</a>`).join('');
+}
+const top = (title, right = '') => `<div class="top"><h1 style="margin:0">${title}</h1>${right}</div>`;
+const backTop = (href, title) => `<div class="top"><a class="round" href="${href}" aria-label="뒤로">${ic('back')}</a><b style="flex:1;margin-left:10px;font-size:17px">${title}</b></div>`;
+
+async function route() {
+  const h = location.hash || '#/';
+  scrollTo(0, 0);
+  try {
+    if (h === '#/privacy') return privacyPage();
+    if (!user) return h === '#/login' ? pwLoginPage() : loginPage();
+    if (h === '#/login') { location.replace('#/'); return; }
+    if (h === '#/password') return pwForm(hasPw());
+    if (!me) return applyForm(null);
+    if (h === '#/edit') return applyForm(me);
+    if (!active()) return waitPage();
+    if (!hasPw()) return pwForm(false);
+    await loadPeople();
+    const [, a, b] = h.split('/');
+    if (a === 'n') return b === 'new' && isAdmin() ? noticeForm() : noticePage(b);
+    if (a === 'events') return b === 'new' && isAdmin() ? eventForm() : eventsPage();
+    if (a === 'c') return b === 'new' ? contestForm() : b === 'r' || b === 'mine' ? contestsPage(b) : b ? contestPage(b) : contestsPage('');
+    if (a === 'r') return b?.startsWith('new') ? recruitForm(new URLSearchParams(h.split('?')[1]).get('c')) : recruitPage(b);
+    if (a === 'photos') return soonPage('사진', 'image', '행사·모임 사진첩은 다음 단계에서 엽니다.');
+    if (a === 'talk') return soonPage('소통', 'chat', '오늘의 기분과 한마디는 다음 단계에서 엽니다.');
+    if (a === 'me') return mePage();
+    if (a === 'admin' && isAdmin()) return b === 'list' ? roster() : b === 'm' ? memberEdit(h.split('/')[3]) : approvals();
+    return home();
+  } catch (e) { console.error(e); view.innerHTML = `<h1>문제가 생겼습니다</h1><p class="err">${esc(e.message)}</p><p><a class="btn ghost" href="#/">처음으로</a></p>`; }
+  finally { tabs(); }
+}
+addEventListener('hashchange', route);
+const go = (h) => { if (location.hash === h) route(); else location.hash = h; };
+
+// ---------- 가입: 이메일 → 6자리 인증번호. 승인 뒤에는 이메일 + 비밀번호로 로그인 ----------
+const INTRO = `<div class="intro">${MARK}<div class="name han">風流</div><div class="en">PUNGLYU</div>
+  <p>영상·드론 촬영 동아리 <b>풍류</b>의 부원 앱입니다.<br>공모전 정보와 팀원 모집, 공지와 일정을 함께 봅니다.</p></div>`;
+const OTP_KEY = 'punglyu-otp';
+function loginPage() {
+  // 아이폰 홈 화면 앱은 메일 앱 다녀오면 처음으로 돌아감 → 30분 안이면 인증번호 화면 유지(교훈)
+  try { const p = JSON.parse(localStorage.getItem(OTP_KEY)); if (p && Date.now() - p.t < 30 * 60e3) return codePage(p.email); } catch {}
+  view.innerHTML = `${INTRO}
+    <form class="form card" id="f"><label>개인 이메일<input type="email" name="email" required autocomplete="email" inputmode="email" placeholder="example@gmail.com"></label>
+    <p class="small muted" style="margin-top:-6px">학교 메일(ac.kr)은 졸업하면 사라져서 받지 않습니다. 지메일·네이버 등 <b>개인 메일</b>을 써 주세요.</p>
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">인증번호 받기</button></form>
+    <p class="muted small" style="text-align:center">가입 승인을 받으셨나요? <a href="#/login"><b>비밀번호로 로그인</b></a></p>`;
+  const f = $('#f');
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const email = f.email.value.trim().toLowerCase();
+    if (isSchoolMail(email)) { $('#msg').textContent = '학교 메일 대신 개인 메일(지메일·네이버 등)을 써 주세요.'; return; }
+    $('#go').disabled = true; $('#msg').textContent = '';
+    try { await api.sendCode(email); localStorage.setItem(OTP_KEY, JSON.stringify({ email, t: Date.now() })); codePage(email); }
+    catch (err) { $('#go').disabled = false; $('#msg').textContent = /rate|seconds|limit/i.test(err.message) ? '잠시 후(1분 뒤) 다시 눌러 주세요.' : '보내지 못했습니다. 이메일 주소를 확인해 주세요.'; }
+  };
+}
+function codePage(email) {
+  view.innerHTML = `${INTRO}<form class="form card" id="f">
+    <p><b>${esc(email)}</b> 로 6자리 번호를 보냈습니다. 안 보이면 스팸함도 확인해 주세요.</p>
+    <p class="small muted">메일을 여러 통 받으셨으면 <b>가장 마지막 메일</b>의 번호만 맞습니다.</p>
+    <label>인증번호<input name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8" class="otp"></label>
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">확인</button>
+    <p class="small muted" style="margin:12px 0 0"><a href="#/" id="back">이메일 다시 쓰기</a></p></form>`;
+  const f = $('#f'); f.code.focus();
+  $('#back').onclick = (e) => { e.preventDefault(); localStorage.removeItem(OTP_KEY); loginPage(); };
+  f.onsubmit = async (e) => {
+    e.preventDefault(); $('#go').disabled = true;
+    try { await api.verify(email, f.code.value.trim()); }
+    catch { $('#go').disabled = false; $('#msg').textContent = '번호가 맞지 않거나 시간이 지났습니다. 다시 받아 주세요.'; return; }
+    localStorage.removeItem(OTP_KEY);
+    try { await load(); } catch (err) { $('#msg').textContent = '들어오기는 했으나 정보를 불러오지 못했습니다: ' + err.message; return; }
+    go(active() && !hasPw() ? '#/password' : '#/');
+  };
+}
+function pwLoginPage() {
+  view.innerHTML = `${INTRO}<form class="form card" id="f">
+    <label>이메일<input type="email" name="email" required autocomplete="username" inputmode="email"></label>
+    <label>비밀번호<input type="password" name="password" required autocomplete="current-password"></label>
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">로그인</button></form>
+    <div class="card"><b>처음이거나 비밀번호를 잊으셨나요?</b>
+      <p class="small muted" style="margin:6px 0 12px">이메일로 <b>6자리 인증번호</b>를 받아 들어온 뒤 비밀번호를 정하면 됩니다.</p>
+      <a class="btn ghost" href="#/">인증번호로 들어가기</a></div>`;
+  const f = $('#f');
+  f.onsubmit = async (e) => {
+    e.preventDefault(); $('#go').disabled = true; $('#msg').textContent = '';
+    try { await api.signInPw(f.email.value.trim().toLowerCase(), f.password.value); await load(); go('#/'); }
+    catch (err) { $('#go').disabled = false; $('#msg').textContent = /invalid/i.test(err.message) ? '이메일 또는 비밀번호가 맞지 않습니다.' : '로그인하지 못했습니다. 잠시 후 다시 해 주세요.'; }
+  };
+}
+const pwProblem = (pw, pw2) => pw.length < 8 ? '8자 이상으로 정해 주세요.' : !/[A-Za-z가-힣]/.test(pw) || !/\d/.test(pw) ? '글자와 숫자를 함께 넣어 주세요.'
+  : /^(.)\1+$/.test(pw) || /^(?:12345678|password1|qwerty12)/i.test(pw) ? '너무 쉬운 비밀번호입니다.' : pw !== pw2 ? '두 번 넣은 비밀번호가 다릅니다.' : '';
+function pwForm(change) {
+  view.innerHTML = `${change ? backTop('#/me', '비밀번호 바꾸기') : '<h1>비밀번호 만들기</h1>'}
+    <p class="muted">가입이 승인되었습니다. 다음부터는 <b>${esc(user.email)}</b>과 이 비밀번호로 로그인합니다.</p>
+    <form class="form card" id="f"><input type="email" name="username" value="${esc(user.email)}" autocomplete="username" hidden>
+    <label>새 비밀번호 <span class="opt">8자 이상, 글자+숫자</span><input type="password" name="pw" required minlength="8" autocomplete="new-password"></label>
+    <label>한 번 더<input type="password" name="pw2" required minlength="8" autocomplete="new-password"></label>
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">저장</button></form>`;
+  const f = $('#f');
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const problem = pwProblem(f.pw.value, f.pw2.value);
+    if (problem) { $('#msg').textContent = problem; return; }
+    $('#go').disabled = true;
+    try { await api.setPw(f.pw.value); if (!user.user_metadata?.has_password) user = await api.session(); toast('비밀번호를 저장했습니다'); go('#/'); }
+    catch (err) { $('#go').disabled = false; $('#msg').textContent = /different|same/i.test(err.message) ? '지금 비밀번호와 다른 것으로 정해 주세요.' : '저장하지 못했습니다: ' + err.message; }
+  };
+}
+
+// ---------- 가입 신청서 / 내 정보 고치기 ----------
+const thisYear = new Date().getFullYear();
+function applyForm(row) {
+  const first = !row, r = row || { entry_year: thisYear, school_status: '재학' };
+  view.innerHTML = `${first ? `${INTRO}<h1>가입 신청</h1>` : backTop('#/me', '내 정보 고치기')}
+    <form class="form card" id="f">
+      ${first ? `<p class="small muted">이메일 <b>${esc(user.email)}</b> · 신청하면 관리자 확인 뒤 승인됩니다.</p>` : ''}
+      <div class="row2"><label>이름<input name="name" required maxlength="40" value="${esc(r.name)}" autocomplete="name"></label>
+      <label>학번<input name="student_no" required maxlength="20" inputmode="numeric" value="${esc(r.student_no)}"></label></div>
+      <div class="row2"><label>입부 연도 <span class="opt">기수</span><select name="entry_year">${Array.from({ length: thisYear - 1999 }, (_, i) => thisYear + 1 - i).map((y) => `<option ${y === +r.entry_year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
+      <label>휴대전화<input name="phone" required maxlength="20" inputmode="tel" value="${esc(r.phone)}" autocomplete="tel" placeholder="010-0000-0000"></label></div>
+      <fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-size:14px;font-weight:700">재학 구분</legend>
+        <div class="choices">${SCHOOL.map((s) => `<label><input type="radio" name="school_status" value="${s}" ${s === r.school_status ? 'checked' : ''}><span>${s}</span></label>`).join('')}</div></fieldset>
+      ${first ? `<label>남기실 말 <span class="opt">선택</span><textarea name="apply_note" maxlength="500" style="min-height:70px"></textarea></label>
+      <div class="agree"><b>개인정보 수집·이용 동의</b>${PRIVACY}
+        <label class="check"><input type="checkbox" name="privacy" required>[필수] 위 내용에 동의합니다.</label></div>` : ''}
+      <p class="err" id="msg" role="alert"></p>
+      <button class="btn full" id="go">${first ? '가입 신청' : '저장'}</button>
+    </form>`;
+  const f = $('#f');
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(f), p = { name: fd.get('name').trim(), student_no: fd.get('student_no').trim(), entry_year: +fd.get('entry_year'), phone: fd.get('phone').trim(), school_status: fd.get('school_status') };
+    $('#go').disabled = true;
+    try {
+      if (first) await api.apply({ ...p, apply_note: (fd.get('apply_note') || '').trim(), privacy_agreed_at: new Date().toISOString() });
+      else await api.saveMe(r.id, p);
+      me = await api.myRow();
+      toast(first ? '가입 신청을 받았습니다' : '저장했습니다'); go(first ? '#/' : '#/me');
+    } catch (err) { $('#go').disabled = false; $('#msg').textContent = '저장하지 못했습니다: ' + err.message; }
+  };
+}
+function waitPage() {
+  const m = { pending: ['가입 신청을 받았습니다', '관리자(지도교수·회장)가 확인한 뒤 승인합니다. 승인되면 이 화면이 바뀝니다.'], rejected: ['가입이 승인되지 않았습니다', '궁금한 점은 회장에게 문의해 주세요.'], inactive: ['비활동 부원입니다', '다시 활동하려면 회장에게 문의해 주세요.'] }[me.status];
+  view.innerHTML = `${INTRO}<div class="card status"><span class="dot"></span><div><b>${m[0]}</b><p class="small muted" style="margin:0">${m[1]}</p></div></div>
+    <div class="card"><dl class="kv"><dt>이름</dt><dd>${esc(me.name)}</dd><dt>입부</dt><dd>${esc(me.entry_year)} · ${esc(me.school_status)}</dd><dt>이메일</dt><dd>${esc(me.email)}</dd></dl>
+    ${me.status === 'pending' ? '<p style="margin:14px 0 0"><a class="btn ghost sm" href="#/edit">신청 내용 고치기</a></p>' : ''}</div>
+    <p style="text-align:center"><button class="btn ghost sm" id="out">로그아웃</button></p>`;
+  $('#out').onclick = signOut;
+}
+async function signOut() { await api.signOut(); user = me = null; go('#/'); }
+
+// ---------- 홈: 다가오는 일정 · 공지 · 이번 달 일정 ----------
+async function home() {
+  const [ns, evs] = await Promise.all([api.notices(), api.events()]);
+  const now = new Date(), month = ymd(now).slice(0, 7);
+  const next = evs.filter((e) => new Date(e.starts_at) >= now).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const thisMonth = next.filter((e) => ymd(e.starts_at).slice(0, 7) === month);
+  ns.sort((a, b) => b.pinned - a.pinned || b.created_at.localeCompare(a.created_at));
+  const n = next[0];
+  view.innerHTML = `<div class="top"><a href="#/" class="brand">${MARK}<span class="han">風流</span><small>PUNGLYU</small></a></div>
+    ${n ? `<a class="hero" href="#/events" style="display:block;text-decoration:none"><img class="bg" src="logo.svg" alt="">
+      <div class="k">다가오는 ${esc(n.kind)}</div><div class="t">${esc(n.title)}</div><div class="m">${when(n.starts_at)}${n.place ? ' · ' + esc(n.place) : ''}</div></a>`
+    : `<div class="hero none"><div class="k">다가오는 일정</div><div class="m muted" style="margin-top:6px">아직 잡힌 일정이 없습니다.</div></div>`}
+    <h2>공지 ${isAdmin() ? `<a href="#/n/new">${ic('plus', 'sm')} 쓰기</a>` : ''}</h2>
+    <div class="list">${ns.slice(0, 5).map((x) => `<a class="row" href="#/n/${x.id}">${x.pinned ? '<span class="pin">고정</span>' : ''}<span class="tt">${esc(x.title)}</span><span class="dt">${md(x.created_at)}</span></a>`).join('') || '<div class="empty">공지가 없습니다.</div>'}</div>
+    <h2>이번 달 일정 <a href="#/events">연간 일정 →</a></h2>
+    <div class="list">${thisMonth.map((e) => evRow(e)).join('') || '<div class="empty">이번 달 남은 일정이 없습니다.</div>'}</div>`;
+}
+const evRow = (e, del) => { const x = new Date(e.starts_at); return `<div class="row"><div class="date"><b>${x.getDate()}</b><small>${WD[x.getDay()]}</small></div><div class="tt">${esc(e.title)}<div class="small muted" style="font-weight:400">${when(e.starts_at).replace(/^\d+월 \d+일\(.\) /, '')}${e.place ? ' · ' + esc(e.place) : ''}</div></div><span class="tag">${esc(e.kind)}</span>${del && isAdmin() ? `<button class="btn ghost sm" data-del-ev="${e.id}" aria-label="${esc(e.title)} 지우기">지우기</button>` : ''}</div>`; };
+
+async function noticePage(id) {
+  const x = (await api.notices()).find((n) => n.id === id);
+  if (!x) { view.innerHTML = backTop('#/', '공지') + '<div class="card empty">지워졌거나 없는 공지입니다.</div>'; return; }
+  view.innerHTML = `${backTop('#/', '공지')}<div class="card">${x.pinned ? '<span class="pin">고정</span>' : ''}<h1 style="margin:8px 0 4px">${esc(x.title)}</h1>
+    <p class="small muted">${day(x.created_at)}</p><div class="body-text">${esc(x.body)}</div></div>
+    ${isAdmin() ? '<button class="btn danger sm" id="del">공지 지우기</button>' : ''}`;
+  if (isAdmin()) $('#del').onclick = async () => { if (!confirm('이 공지를 지울까요?')) return; await api.delNotice(id); toast('지웠습니다'); go('#/'); };
+}
+function noticeForm() {
+  view.innerHTML = `${backTop('#/', '공지 쓰기')}<form class="form card" id="f">
+    <label>제목<input name="title" required maxlength="120"></label>
+    <label>내용<textarea name="body" maxlength="5000" rows="8"></textarea></label>
+    <label class="check"><input type="checkbox" name="pinned">맨 위에 고정</label>
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">올리기</button></form>`;
+  const f = $('#f');
+  f.onsubmit = async (e) => {
+    e.preventDefault(); $('#go').disabled = true;
+    try { await api.addNotice({ title: f.title.value.trim(), body: f.body.value.trim(), pinned: f.pinned.checked }); toast('공지를 올렸습니다'); go('#/'); }
+    catch (err) { $('#go').disabled = false; $('#msg').textContent = '올리지 못했습니다: ' + err.message; }
+  };
+}
+
+// ---------- 연간 일정 ----------
+async function eventsPage() {
+  const evs = (await api.events()).filter((e) => ymd(e.starts_at) >= ymd(new Date())).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const byMonth = {};
+  for (const e of evs) (byMonth[ymd(e.starts_at).slice(0, 7)] ||= []).push(e);
+  view.innerHTML = `${backTop('#/', '연간 일정')}
+    ${Object.entries(byMonth).map(([m, list]) => `<h2>${+m.slice(0, 4)}년 ${+m.slice(5)}월</h2><div class="list">${list.map((e) => evRow(e, true)).join('')}</div>`).join('') || '<div class="card empty">앞으로 잡힌 일정이 없습니다.</div>'}
+    ${isAdmin() ? `<a class="fab" href="#/events/new">${ic('plus')} 일정 넣기</a>` : ''}`;
+  $$('[data-del-ev]').forEach((b) => b.onclick = async () => { if (!confirm('이 일정을 지울까요?')) return; await api.delEvent(b.dataset.delEv); toast('지웠습니다'); eventsPage(); });
+}
+function eventForm() {
+  view.innerHTML = `${backTop('#/events', '일정 넣기')}<form class="form card" id="f">
+    <label>이름<input name="title" required maxlength="120" placeholder="한강 야경 드론 출사"></label>
+    <label>날짜·시각<input type="datetime-local" name="starts_at" required></label>
+    <label>장소 <span class="opt">선택</span><input name="place" maxlength="120"></label>
+    <fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-size:14px;font-weight:700">종류</legend>
+      <div class="choices">${KINDS.map((k, i) => `<label><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'}><span>${k}</span></label>`).join('')}</div></fieldset>
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">넣기</button></form>`;
+  const f = $('#f');
+  f.onsubmit = async (e) => {
+    e.preventDefault(); $('#go').disabled = true;
+    try { await api.addEvent({ title: f.title.value.trim(), starts_at: new Date(f.starts_at.value).toISOString(), place: f.place.value.trim(), kind: f.kind.value }); toast('일정을 넣었습니다'); go('#/events'); }
+    catch (err) { $('#go').disabled = false; $('#msg').textContent = '넣지 못했습니다: ' + err.message; }
+  };
+}
+
+// ---------- 공모전 · 팀원 모집 ----------
+const dotsOf = (ids) => `<span class="dots">${ids.slice(0, 4).map((id, i) => `<i class="${i ? '' : 'y'}">${esc(nick(pname(id)))}</i>`).join('')}</span>`;
+const teamOf = (r, apps) => [r.author_id, ...apps.filter((a) => a.recruit_id === r.id && a.status === '함께함').map((a) => a.member_id)];
+const filled = (r, apps) => new Set(apps.filter((a) => a.recruit_id === r.id && a.status === '함께함').map((a) => a.role));
+function contestCard(c, joins) {
+  const ids = joins.filter((j) => j.contest_id === c.id).map((j) => j.member_id), mine = ids.includes(me.id);
+  return `<a class="cn" href="#/c/${c.id}"><div class="h">${ddayTag(c.deadline)}<span class="tag">${esc(c.field)}</span>${c.solo ? '<span class="tag g">개인전</span>' : ''}</div>
+    <b>${esc(c.title)}</b><div class="org">${esc([c.organizer, c.prize].filter(Boolean).join(' · ')) || '&nbsp;'}</div>
+    <div class="team">${ids.length ? dotsOf(ids) : ''}<small>${c.solo ? '<span class="muted">정보 공유</span>' : ids.length ? `${ids.length}명 함께` : '<span class="muted">아직 함께하는 사람 없음</span>'}</small>
+    ${c.solo ? '' : `<span class="btn sm ${mine ? 'ghost' : ''}">${mine ? '함께하는 중' : '함께하기'}</span>`}</div></a>`;
+}
+function recruitCard(r, apps, contests) {
+  const c = contests.find((x) => x.id === r.contest_id), team = teamOf(r, apps), done = filled(r, apps);
+  return `<a class="cn" href="#/r/${r.id}"><div class="org" style="margin:0 0 4px">${c ? esc(c.title) + ' · ' + (dday(c.deadline) < 0 ? '마감' : '마감 D-' + dday(c.deadline)) : '자유 작품'}</div>
+    <b>${esc(r.title)}</b>
+    <div class="roles">${r.roles.map((x) => `<span class="role ${done.has(x) ? 'full' : ''}">${roleIc(x)}${esc(x)}</span>`).join('')}</div>
+    <div class="team"><span class="av ${r.author_id === me.id ? 'y' : ''}">${esc(nick(pname(r.author_id)))}</span><small style="font-weight:500">${esc(pname(r.author_id))} · ${people[r.author_id]?.entry_year || ''} 입부 · ${team.length}/${r.roles.length + 1}명</small>
+    ${r.closed ? '<span class="tag g">모집 끝</span>' : '<span class="btn sm">보기</span>'}</div></a>`;
+}
+async function contestsPage(tab) {
+  const [cs, joins, rs, apps] = await Promise.all([api.contests(), api.joins(), api.recruits(), api.apps()]);
+  const open = cs.filter((c) => dday(c.deadline) >= 0).sort((a, b) => a.deadline.localeCompare(b.deadline));
+  let body;
+  if (tab === 'r') body = rs.filter((r) => !r.closed).map((r) => recruitCard(r, apps, cs)).join('') || '<div class="card empty">지금 모집 중인 팀이 없습니다. 오른쪽 아래 버튼으로 먼저 모아 보세요.</div>';
+  else if (tab === 'mine') {
+    const jc = cs.filter((c) => joins.some((j) => j.contest_id === c.id && j.member_id === me.id));
+    const mr = rs.filter((r) => r.author_id === me.id || apps.some((a) => a.recruit_id === r.id && a.member_id === me.id));
+    body = `<h2>함께하는 공모전</h2>${jc.map((c) => contestCard(c, joins)).join('') || '<div class="card empty">아직 없습니다.</div>'}
+      <h2>내 모집글 · 지원한 팀</h2>${mr.map((r) => recruitCard(r, apps, cs)).join('') || '<div class="card empty">아직 없습니다.</div>'}`;
+  } else body = open.map((c) => contestCard(c, joins)).join('') || '<div class="card empty">등록된 공모전이 없습니다. 아는 공모전을 올려 주세요.</div>';
+  view.innerHTML = `${top('공모전')}
+    <nav class="seg"><a href="#/c" class="${tab ? '' : 'on'}">공모전</a><a href="#/c/r" class="${tab === 'r' ? 'on' : ''}">팀원 모집</a><a href="#/c/mine" class="${tab === 'mine' ? 'on' : ''}">내 참여</a></nav>
+    ${body}
+    ${tab === 'mine' ? '' : `<a class="fab" href="${tab === 'r' ? '#/r/new' : '#/c/new'}">${ic('plus')} ${tab === 'r' ? '모집글 쓰기' : '공모전 올리기'}</a>`}`;
+}
+async function contestPage(id) {
+  const [cs, joins, rs, apps] = await Promise.all([api.contests(), api.joins(), api.recruits(), api.apps()]);
+  const c = cs.find((x) => x.id === id);
+  if (!c) { view.innerHTML = backTop('#/c', '공모전') + '<div class="card empty">지워졌거나 없는 공모전입니다.</div>'; return; }
+  const ids = joins.filter((j) => j.contest_id === id).map((j) => j.member_id), mine = ids.includes(me.id), canEdit = c.author_id === me.id || isAdmin();
+  const teams = rs.filter((r) => r.contest_id === id);
+  view.innerHTML = `${backTop('#/c', '공모전')}
+    <div class="card"><div class="cn" style="padding:0;margin:0"><div class="h">${ddayTag(c.deadline)}<span class="tag">${esc(c.field)}</span>${c.solo ? '<span class="tag g">개인전</span>' : ''}</div></div>
+      <h1 style="margin:6px 0 10px">${esc(c.title)}</h1>
+      <dl class="kv"><dt>주최</dt><dd>${esc(c.organizer) || '-'}</dd><dt>마감</dt><dd>${day(c.deadline + 'T00:00:00')}</dd>${c.prize ? `<dt>상</dt><dd>${esc(c.prize)}</dd>` : ''}<dt>올린 사람</dt><dd>${esc(pname(c.author_id))}</dd></dl>
+      ${c.note ? `<div class="body-text" style="margin-top:12px">${esc(c.note)}</div>` : ''}
+      ${c.url ? `<p style="margin:14px 0 0"><a class="btn ghost sm" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${ic('link', 'sm')} 공모전 안내 보기</a></p>` : ''}</div>
+    ${c.solo ? '' : `<h2>함께하는 사람 <span class="more">${ids.length}명</span></h2>
+    <div class="card"><div class="team">${ids.length ? dotsOf(ids) : ''}<small style="font-weight:500">${ids.map((x) => esc(pname(x))).join(', ') || '<span class="muted">아직 없습니다</span>'}</small></div>
+      <div class="btns" style="margin-top:12px"><button class="btn ${mine ? 'ghost' : 'y'}" id="join">${mine ? '함께하기 그만두기' : '함께하기'}</button><a class="btn ghost" href="#/r/new?c=${c.id}">팀원 모집글 쓰기</a></div></div>
+    <h2>이 공모전 팀원 모집</h2>${teams.map((r) => recruitCard(r, apps, cs)).join('') || '<div class="card empty">아직 모집글이 없습니다.</div>'}`}
+    ${canEdit ? '<button class="btn danger sm" id="del">공모전 지우기</button>' : ''}`;
+  $('#join')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try { mine ? await api.unjoin(id) : await api.join(id); toast(mine ? '그만두었습니다' : '함께합니다'); contestPage(id); }
+    catch (err) { e.target.disabled = false; toast('하지 못했습니다: ' + err.message); }
+  });
+  $('#del')?.addEventListener('click', async () => { if (!confirm('이 공모전을 지울까요? 함께하기 표시도 함께 지워집니다.')) return; await api.delContest(id); toast('지웠습니다'); go('#/c'); });
+}
+function contestForm() {
+  view.innerHTML = `${backTop('#/c', '공모전 올리기')}<form class="form card" id="f">
+    <label>공모전 이름<input name="title" required maxlength="120"></label>
+    <div class="row2"><label>주최<input name="organizer" maxlength="80"></label><label>마감일<input type="date" name="deadline" required min="${ymd(new Date())}"></label></div>
+    <fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-size:14px;font-weight:700">분야</legend>
+      <div class="choices">${FIELDS.map((k, i) => `<label><input type="radio" name="field" value="${k}" ${i ? '' : 'checked'}><span>${k}</span></label>`).join('')}</div></fieldset>
+    <label>상금·상 <span class="opt">선택</span><input name="prize" maxlength="80" placeholder="대상 300만원"></label>
+    <label>안내 주소 <span class="opt">선택</span><input type="url" name="url" maxlength="500" placeholder="https://"></label>
+    <label>메모 <span class="opt">선택 · 주제, 분량, 제출 방법 등</span><textarea name="note" maxlength="2000"></textarea></label>
+    <label class="check"><input type="checkbox" name="solo">개인전이라 팀은 필요 없음 (정보만 공유)</label>
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">올리기</button></form>`;
+  const f = $('#f');
+  f.onsubmit = async (e) => {
+    e.preventDefault(); $('#go').disabled = true;
+    try {
+      const c = await api.addContest({ title: f.title.value.trim(), organizer: f.organizer.value.trim(), deadline: f.deadline.value, field: f.field.value, prize: f.prize.value.trim(), url: f.url.value.trim(), note: f.note.value.trim(), solo: f.solo.checked });
+      toast('공모전을 올렸습니다'); go('#/c/' + c.id);
+    } catch (err) { $('#go').disabled = false; $('#msg').textContent = '올리지 못했습니다: ' + err.message; }
+  };
+}
+async function recruitForm(cid) {
+  const cs = (await api.contests()).filter((c) => dday(c.deadline) >= 0 && !c.solo);
+  view.innerHTML = `${backTop(cid ? '#/c/' + cid : '#/c/r', '팀원 모집글 쓰기')}<form class="form card" id="f">
+    <label>어떤 공모전? <select name="contest_id"><option value="">공모전 아님 (자유 작품)</option>${cs.map((c) => `<option value="${c.id}" ${c.id === cid ? 'selected' : ''}>${esc(c.title)} · D-${dday(c.deadline)}</option>`).join('')}</select></label>
+    <label>제목<input name="title" required maxlength="120" placeholder="60초 다큐 같이 만들 사람 구해요"></label>
+    <label>내용 <span class="opt">무엇을 만들지, 일정, 나는 무엇을 맡는지</span><textarea name="body" maxlength="2000"></textarea></label>
+    <fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-size:14px;font-weight:700">구하는 역할 <span class="opt">여러 개 고르기 · 같은 역할 2명이면 두 번 넣지 말고 내용에 적어 주세요</span></legend>
+      <div class="choices">${ROLES.map(([k, i]) => `<label><input type="checkbox" name="roles" value="${k}"><span>${ic(i, 'sm')}${k}</span></label>`).join('')}</div></fieldset>
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">올리기</button></form>`;
+  const f = $('#f');
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const roles = new FormData(f).getAll('roles');
+    if (!roles.length) { $('#msg').textContent = '구하는 역할을 하나 이상 골라 주세요.'; return; }
+    $('#go').disabled = true;
+    try { const r = await api.addRecruit({ contest_id: f.contest_id.value || null, title: f.title.value.trim(), body: f.body.value.trim(), roles }); toast('모집글을 올렸습니다'); go('#/r/' + r.id); }
+    catch (err) { $('#go').disabled = false; $('#msg').textContent = '올리지 못했습니다: ' + err.message; }
+  };
+}
+async function recruitPage(id) {
+  const [cs, rs, apps] = await Promise.all([api.contests(), api.recruits(), api.apps()]);
+  const r = rs.find((x) => x.id === id);
+  if (!r) { view.innerHTML = backTop('#/c/r', '팀원 모집') + '<div class="card empty">지워졌거나 없는 모집글입니다.</div>'; return; }
+  const c = cs.find((x) => x.id === r.contest_id), mineR = r.author_id === me.id, boss = mineR || isAdmin();
+  const list = apps.filter((a) => a.recruit_id === id), myApp = list.find((a) => a.member_id === me.id), done = filled(r, apps), team = teamOf(r, apps);
+  const left = r.roles.filter((x) => !done.has(x));
+  view.innerHTML = `${backTop('#/c/r', '팀원 모집')}
+    <div class="card"><div class="org small muted">${c ? `<a href="#/c/${c.id}">${esc(c.title)}</a> · ${dday(c.deadline) < 0 ? '마감' : '마감 D-' + dday(c.deadline)}` : '자유 작품'}</div>
+      <h1 style="margin:6px 0 8px">${esc(r.title)}</h1>
+      <div class="who"><span class="av y">${esc(nick(pname(r.author_id)))}</span><span class="small"><b>${esc(pname(r.author_id))}</b> · ${people[r.author_id]?.entry_year || ''} 입부 · ${day(r.created_at)}</span></div>
+      ${r.body ? `<div class="body-text" style="margin-top:12px">${esc(r.body)}</div>` : ''}
+      <div class="roles">${r.roles.map((x) => `<span class="role ${done.has(x) ? 'full' : ''}">${roleIc(x)}${esc(x)}</span>`).join('')}</div>
+      <p class="small muted" style="margin:0">지금 팀 ${team.length}/${r.roles.length + 1}명: ${team.map((x) => esc(pname(x))).join(', ')}${r.closed ? ' · <b>모집 끝</b>' : ''}</p></div>
+    ${boss ? `<h2>지원한 사람 <span class="more">${list.length}명</span></h2><div class="list">${list.map((a) => `<div class="app"><span class="av">${esc(nick(pname(a.member_id)))}</span><div style="flex:1">
+        <b>${esc(pname(a.member_id))}</b> <span class="small muted">${people[a.member_id]?.entry_year || ''} 입부 · ${esc(a.role)}</span>${a.note ? `<div class="small">“${esc(a.note)}”</div>` : ''}
+        <div class="btns" style="margin-top:8px">${a.status === '지원' ? `<button class="btn sm y" data-ok="${a.member_id}">함께하기</button><button class="btn sm ghost" data-no="${a.member_id}">다음에</button>` : `<span class="tag ${a.status === '함께함' ? 'y' : 'g'}">${a.status}</span>`}</div></div></div>`).join('') || '<div class="empty">아직 지원한 사람이 없습니다.</div>'}</div>
+      <div class="btns"><button class="btn ghost sm" id="close">${r.closed ? '다시 모집하기' : '모집 끝내기'}</button><button class="btn danger sm" id="del">모집글 지우기</button></div>`
+    : myApp ? `<div class="card"><b>${esc(myApp.role)}</b> 역할로 지원했습니다 · <span class="tag ${myApp.status === '함께함' ? 'y' : 'g'}">${myApp.status === '지원' ? '답을 기다리는 중' : myApp.status}</span>
+        ${myApp.status === '지원' ? '<p style="margin:12px 0 0"><button class="btn ghost sm" id="cancel">지원 취소</button></p>' : ''}</div>`
+    : r.closed || !left.length ? '<div class="card empty">모집이 끝났습니다.</div>'
+    : `<form class="form card" id="f"><b style="display:block;margin-bottom:10px">지원하기</b>
+        <fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-size:14px;font-weight:700">맡고 싶은 역할</legend>
+          <div class="choices">${left.map((x, i) => `<label><input type="radio" name="role" value="${esc(x)}" ${i ? '' : 'checked'}><span>${roleIc(x)}${esc(x)}</span></label>`).join('')}</div></fieldset>
+        <label>한마디 <span class="opt">선택 · 해 본 것, 가진 장비 등</span><textarea name="note" maxlength="500" style="min-height:70px"></textarea></label>
+        <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">지원하기</button></form>`}`;
+  const again = () => recruitPage(id);
+  $$('[data-ok],[data-no]').forEach((b) => b.onclick = async () => { b.disabled = true; await api.setApp(id, b.dataset.ok || b.dataset.no, b.dataset.ok ? '함께함' : '다음에'); toast(b.dataset.ok ? '팀에 넣었습니다' : '다음에로 표시했습니다'); again(); });
+  $('#close')?.addEventListener('click', async () => { await api.saveRecruit(id, { closed: !r.closed }); again(); });
+  $('#del')?.addEventListener('click', async () => { if (!confirm('이 모집글을 지울까요? 지원 기록도 함께 지워집니다.')) return; await api.delRecruit(id); toast('지웠습니다'); go('#/c/r'); });
+  $('#cancel')?.addEventListener('click', async () => { if (!confirm('지원을 취소할까요?')) return; await api.unapply(id); again(); });
+  const f = $('#f');
+  if (f) f.onsubmit = async (e) => {
+    e.preventDefault(); $('#go').disabled = true;
+    try { await api.applyRecruit(id, f.role.value, f.note.value.trim()); toast('지원했습니다. 글쓴이가 답하면 여기서 보입니다'); again(); }
+    catch (err) { $('#go').disabled = false; $('#msg').textContent = '지원하지 못했습니다: ' + err.message; }
+  };
+}
+
+function soonPage(title, icon, text) {
+  view.innerHTML = `${top(title)}<div class="card soon">${ic(icon)}<p><b>준비 중입니다</b></p><p class="small muted">${text}</p></div>`;
+}
+
+// ---------- 내 정보 · 관리자 ----------
+function mePage() {
+  view.innerHTML = `${top('내 정보')}
+    <div class="card"><div class="who" style="margin-bottom:12px"><span class="av y" style="width:44px;height:44px;font-size:17px">${esc(nick(me.name))}</span><div><b style="font-size:17px">${esc(me.name)}</b> ${me.position ? `<span class="tag y">${esc(me.position)}</span>` : ''}<div class="small muted">${esc(me.entry_year)} 입부 · ${esc(me.school_status)}</div></div></div>
+      <dl class="kv"><dt>학번</dt><dd>${esc(me.student_no) || '-'}</dd><dt>휴대전화</dt><dd>${esc(me.phone)}</dd><dt>이메일</dt><dd>${esc(me.email)}</dd></dl>
+      <div class="btns" style="margin-top:14px"><a class="btn ghost sm" href="#/edit">고치기</a><a class="btn ghost sm" href="#/password">비밀번호 바꾸기</a><button class="btn ghost sm" id="out">로그아웃</button></div></div>
+    <p class="small muted">휴대전화·학번·이메일은 나와 관리자만 봅니다. <a href="#/privacy">개인정보 안내</a></p>
+    ${isAdmin() ? `<h2>관리자</h2><div class="list"><a class="row" href="#/admin"><span class="tt">가입 승인</span><span class="dt">→</span></a><a class="row" href="#/admin/list"><span class="tt">부원 명부 · 직함 · 관리자 지정</span><span class="dt">→</span></a></div>
+      <p class="small muted">단체 메일은 다음 단계에서 엽니다.</p>` : ''}`;
+  $('#out').onclick = signOut;
+}
+async function approvals() {
+  const rows = await api.list();
+  const wait = rows.filter((r) => r.status === 'pending').sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const n = (s) => rows.filter((r) => r.status === s).length;
+  view.innerHTML = `${backTop('#/me', '가입 승인')}
+    <div class="stats"><a href="#/admin/list"><b>${n('active')}</b>활동 부원</a><a href="#/admin"><b>${wait.length}</b>승인 대기</a><a href="#/admin/list"><b>${rows.length}</b>명부 전체</a></div>
+    ${wait.map((r) => `<div class="card" data-id="${r.id}"><div class="who"><span class="av">${esc(nick(r.name))}</span><div><b>${esc(r.name)}</b> <span class="small muted">${day(r.created_at)} 신청</span>
+      <div class="small">${esc(r.entry_year)} 입부 · ${esc(r.school_status)} · 학번 ${esc(r.student_no)}</div><div class="small muted">${esc(r.email)} · ${esc(r.phone)}</div>
+      ${r.apply_note ? `<div class="small">“${esc(r.apply_note)}”</div>` : ''}</div></div>
+      <div class="btns" style="margin-top:12px"><button class="btn sm y" data-act="ok">승인</button><button class="btn sm danger" data-act="no">반려</button></div></div>`).join('')
+    || '<div class="card empty">승인을 기다리는 신청이 없습니다.</div>'}`;
+  $$('[data-act]').forEach((b) => b.onclick = async () => {
+    const card = b.closest('[data-id]'), okAct = b.dataset.act === 'ok', name = $('b', card).textContent;
+    if (!okAct && !confirm(`${name} 님의 신청을 반려할까요?`)) return;
+    b.disabled = true;
+    await api.save(card.dataset.id, { status: okAct ? 'active' : 'rejected' });
+    toast(okAct ? `${name} 님을 승인했습니다` : `${name} 님을 반려했습니다`); approvals();
+  });
+}
+const COLS = [['name', '이름'], ['position', '직함'], ['entry_year', '입부 연도'], ['school_status', '재학 구분'], ['student_no', '학번'], ['phone', '휴대전화'], ['email', '이메일'], ['status', '상태'], ['role', '관리자'], ['created_at', '신청일']];
+const cell = (r, k) => k === 'status' ? STATUS[r[k]] : k === 'role' ? (r[k] === 'admin' ? '관리자' : '') : k === 'created_at' ? day(r[k]) : r[k] ?? '';
+async function roster() {
+  const rows = await api.list();
+  view.innerHTML = `${backTop('#/me', `부원 명부 · ${rows.length}명`)}
+    <div class="toolbar"><input id="q" type="search" placeholder="이름·학번·전화 검색" aria-label="검색">
+      <select id="yr" aria-label="입부 연도"><option value="">모든 입부 연도</option>${[...new Set(rows.map((r) => r.entry_year))].sort((a, b) => b - a).map((y) => `<option>${y}</option>`).join('')}</select>
+      <select id="ss" aria-label="재학 구분"><option value="">재학·휴학·졸업</option>${SCHOOL.map((s) => `<option>${s}</option>`).join('')}</select>
+      <button class="btn ghost sm" id="csv">엑셀(CSV) 내려받기</button></div>
+    <p class="small muted" id="cnt"></p><div class="list" id="tb"></div>`;
+  let list = rows;
+  const draw = () => {
+    const q = $('#q').value.trim().toLowerCase(), yr = $('#yr').value, ss = $('#ss').value;
+    list = rows.filter((r) => (!yr || String(r.entry_year) === yr) && (!ss || r.school_status === ss) && (!q || [r.name, r.student_no, r.phone, r.email].some((x) => x?.toLowerCase().includes(q))))
+      .sort((a, b) => (a.status !== 'active') - (b.status !== 'active') || a.entry_year - b.entry_year || a.name.localeCompare(b.name, 'ko'));
+    $('#cnt').textContent = `${list.length}명`;
+    $('#tb').innerHTML = list.map((r) => `<a class="row" href="#/admin/m/${r.id}"><span class="av ${r.role === 'admin' ? 'y' : ''}">${esc(nick(r.name))}</span><span class="tt">${esc(r.name)} ${r.position ? `<span class="tag y">${esc(r.position)}</span>` : ''}
+      <div class="small muted" style="font-weight:400">${esc(r.entry_year)} 입부 · ${esc(r.school_status)} · ${esc(r.phone)}</div></span>${r.status === 'active' ? '' : `<span class="tag g">${STATUS[r.status]}</span>`}</a>`).join('') || '<div class="empty">해당하는 부원이 없습니다.</div>';
+  };
+  ['q', 'yr', 'ss'].forEach((id) => $('#' + id).oninput = draw);
+  $('#csv').onclick = () => {
+    const data = [COLS.map((c) => c[1]), ...list.map((r) => COLS.map(([k]) => cell(r, k)))];
+    const csv = '\uFEFF' + data.map((row) => row.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `풍류_부원명부_${ymd(new Date())}.csv`; a.click();
+  };
+  draw();
+}
+async function memberEdit(id) {
+  const r = await api.get(id);
+  view.innerHTML = `${backTop('#/admin/list', esc(r.name))}<form class="form card" id="f">
+    <dl class="kv" style="margin-bottom:16px"><dt>이메일</dt><dd>${esc(r.email)}</dd><dt>신청일</dt><dd>${day(r.created_at)}</dd></dl>
+    <div class="row2"><label>이름<input name="name" required maxlength="40" value="${esc(r.name)}"></label><label>학번<input name="student_no" maxlength="20" value="${esc(r.student_no)}"></label></div>
+    <div class="row2"><label>입부 연도<input type="number" name="entry_year" min="1990" max="2100" required value="${esc(r.entry_year)}"></label><label>휴대전화<input name="phone" maxlength="20" value="${esc(r.phone)}"></label></div>
+    <div class="row2"><label>재학 구분<select name="school_status">${SCHOOL.map((s) => `<option ${s === r.school_status ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label>상태<select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+    <div class="row2"><label>직함<select name="position">${POSITIONS.map((p) => `<option value="${p}" ${p === r.position ? 'selected' : ''}>${p || '없음'}</option>`).join('')}</select></label>
+    <label>권한<select name="role"><option value="member">부원</option><option value="admin" ${r.role === 'admin' ? 'selected' : ''}>관리자</option></select></label></div>
+    <p class="small muted">관리자는 가입 승인·명부·공지·일정을 맡습니다. 회장을 정하면 직함 '회장'과 권한 '관리자'를 함께 주세요.</p>
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">저장</button></form>`;
+  const f = $('#f');
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    if (r.id === me.id && f.role.value !== 'admin' && !confirm('내 관리자 권한을 빼면 이 화면에 다시 못 들어옵니다. 계속할까요?')) return;
+    $('#go').disabled = true;
+    try {
+      await api.save(id, { name: f.name.value.trim(), student_no: f.student_no.value.trim(), entry_year: +f.entry_year.value, phone: f.phone.value.trim(), school_status: f.school_status.value, status: f.status.value, position: f.position.value, role: f.role.value });
+      if (r.id === me.id) me = await api.myRow();
+      toast('저장했습니다'); go('#/admin/list');
+    } catch (err) { $('#go').disabled = false; $('#msg').textContent = '저장하지 못했습니다: ' + err.message; }
+  };
+}
+function privacyPage() {
+  view.innerHTML = `${backTop(user ? '#/me' : '#/', '개인정보 수집·이용 안내')}<div class="card agree">${PRIVACY}</div>
+    <p class="small muted">언제든 내 정보를 보고 고칠 수 있고, 회장에게 탈퇴(삭제)를 요청할 수 있습니다.</p>`;
+  tabs();
+}
+
+// 휴대폰 홈 화면 앱은 며칠씩 안 닫혀 옛 화면이 남음: 다시 볼 때 새 버전이 올라왔으면 새로 불러옴
+const MY_V = new URL(import.meta.url).searchParams.get('v');
+addEventListener('visibilitychange', async () => {
+  if (document.hidden || DEMO) return;
+  try { const v = (await (await fetch('/', { cache: 'no-store' })).text()).match(/app\.js\?v=(\d+)/)?.[1]; if (v && MY_V && v !== MY_V && sessionStorage.getItem('pl-reload') !== v) { sessionStorage.setItem('pl-reload', v); location.reload(); } } catch {}
+});
+// 'load' 를 기다리지 않음(교훈: await import 동안 load 가 지나가 등록 안 되던 문제)
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// 로그인 정보 읽기가 실패하거나 멈추면 '불러오는 중…'에서 멈추지 않게 8초 뒤 로그아웃 화면으로
+try { await Promise.race([load(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 8000))]); }
+catch (e) { console.error(e); user = me = null; }
+route();

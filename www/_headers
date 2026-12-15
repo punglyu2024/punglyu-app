@@ -1,0 +1,4 @@
+# 보안 설정(CSP). 우리 사이트와 허용한 외부 주소만. 인라인 <script>·onclick 금지.
+# 글꼴: Pretendard(jsdelivr), 로고 한자 風流(Google Fonts Noto Serif KR)
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://ncpmrcniencpopotkfoz.supabase.co wss://ncpmrcniencpopotkfoz.supabase.co https://cdn.jsdelivr.net; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'

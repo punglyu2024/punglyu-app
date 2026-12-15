@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "punglyu", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "8744", "-d", "www"], "port": 8744 }
+  ]
+}

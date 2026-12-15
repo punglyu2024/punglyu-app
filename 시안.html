@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>풍류 — CI · 화면 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700;900&text=%E9%A2%A8%E6%B5%81">
+<style>
+:root{
+  --paper:#F5F4F0;   /* 바탕: 따뜻한 밝은 회색 */
+  --card:#FFFFFF;
+  --line:#E3E1DA;
+  --gray:#6B6963;    /* 보조 글씨 */
+  --ink:#26262A;     /* 먹: 본문·강한 면 */
+  --yellow:#FFC629;  /* 풍류 옐로: 면으로만 (위 글씨는 먹) */
+  --yellow-soft:#FFF3CC;
+  --sky:#4E6E8C;     /* 하늘 청회색: 일정·태그 보조 */
+}
+*{box-sizing:border-box;margin:0}
+body{font-family:Pretendard,system-ui,sans-serif;background:#ECEAE4;color:var(--ink);padding:48px 24px 80px}
+.wrap{max-width:1180px;margin:0 auto}
+h2{font-size:13px;letter-spacing:.2em;color:var(--gray);font-weight:600;margin:56px 0 20px}
+h2:first-of-type{margin-top:0}
+
+/* ---------- CI ---------- */
+.ci{display:grid;grid-template-columns:1.3fr 1fr;gap:20px}
+.panel{background:var(--card);border-radius:20px;padding:36px}
+.logo-main{display:flex;align-items:center;gap:24px;min-height:220px;justify-content:center}
+.han{font-family:"Noto Serif KR",serif;font-weight:900;letter-spacing:.04em}
+.wordmark .ko{font-size:56px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.wordmark .en{font-size:13px;font-weight:300;letter-spacing:.62em;margin-top:12px;color:var(--gray)}
+.variants{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
+.variants div{border-radius:14px;height:110px;display:flex;align-items:center;justify-content:center}
+.v-ink{background:var(--ink)} .v-yel{background:var(--yellow)} .v-gray{background:var(--paper)}
+.story{font-size:14px;line-height:1.75;color:#4a4a4e;margin-top:24px}
+.story b{color:var(--ink)}
+.swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sw{border-radius:14px;height:96px;padding:12px;display:flex;flex-direction:column;justify-content:flex-end;font-size:12px;font-weight:600}
+.sw small{font-weight:400}
+.type{margin-top:22px;border-top:1px solid var(--line);padding-top:20px}
+.type .big{font-size:30px;font-weight:800;letter-spacing:-.02em}
+.type .body{font-size:15px;color:#4a4a4e;margin-top:6px}
+.type .en{font-size:12px;font-weight:300;letter-spacing:.5em;color:var(--gray);margin-top:10px}
+
+/* ---------- 휴대폰 ---------- */
+.phones{display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+.phone{width:340px;height:700px;background:var(--paper);border-radius:44px;border:10px solid #1b1b1e;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.cap{text-align:center;font-size:13px;color:var(--gray);margin-top:12px;font-weight:600}
+.top{display:flex;align-items:center;justify-content:space-between;padding:22px 20px 10px}
+.top .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px}
+.top .brand small{font-weight:300;font-size:11px;letter-spacing:.45em;color:var(--gray)}
+.bell{width:34px;height:34px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:14px}
+.scroll{flex:1;overflow:hidden;padding:4px 16px 0}
+.tabs{display:flex;justify-content:space-around;background:var(--card);border-top:1px solid var(--line);padding:10px 4px 22px}
+.tabs a{font-size:11px;color:var(--gray);text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:600}
+.tabs a i{width:22px;height:22px;border-radius:7px;background:var(--line);display:block}
+.tabs a.on{color:var(--ink)} .tabs a.on i{background:var(--yellow)}
+.hero{background:var(--yellow);border-radius:22px;padding:18px;position:relative;overflow:hidden}
+.hero .k{font-size:11px;font-weight:700;letter-spacing:.08em}
+.hero .t{font-size:22px;font-weight:800;margin:6px 0 4px;letter-spacing:-.02em}
+.hero .m{font-size:13px}
+.hero .btn{display:inline-block;margin-top:14px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;padding:9px 14px;border-radius:999px}
+.hero svg{position:absolute;right:-18px;bottom:-20px;opacity:.9}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:20px 2px 10px}
+.sec b{font-size:16px} .sec span{font-size:12px;color:var(--gray)}
+.list{background:var(--card);border-radius:18px;padding:4px 14px}
+.row{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.row:last-child{border:0}
+.pin{font-size:11px;font-weight:700;background:var(--ink);color:var(--yellow);padding:3px 7px;border-radius:6px}
+.row .tt{font-size:14px;font-weight:600;flex:1}
+.row .dt{font-size:11px;color:var(--gray)}
+.date{width:44px;text-align:center;border-radius:12px;background:var(--paper);padding:6px 0}
+.date b{display:block;font-size:17px} .date small{font-size:11px;color:var(--gray)}
+.tag{font-size:11px;font-weight:700;color:var(--sky);background:#E8EEF3;padding:2px 7px;border-radius:6px}
+
+/* 사진 */
+.chips{display:flex;gap:6px;margin:4px 0 14px;overflow:hidden}
+.chip{font-size:12px;font-weight:600;padding:7px 12px;border-radius:999px;background:var(--card);white-space:nowrap}
+.chip.on{background:var(--ink);color:#fff}
+.album{border-radius:20px;overflow:hidden;background:var(--card);margin-bottom:12px}
+.ph{background:linear-gradient(135deg,#bdbab2,#8f8c84);position:relative}
+.ph.a{height:170px;background:linear-gradient(160deg,#cfd6dc 0%,#9aa7b2 55%,#6f7a83 100%)}
+.ph.b{background:linear-gradient(160deg,#e9d7a3,#c9a24a)}
+.ph.c{background:linear-gradient(160deg,#b8b6ae,#7d7b74)}
+.ph.d{background:linear-gradient(160deg,#d6dde3,#8696a3)}
+.ph .note{position:absolute;left:10px;bottom:8px;font-size:11px;color:#fff;opacity:.85}
+.grid{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:84px 84px;gap:4px;padding:4px}
+.grid .ph{border-radius:12px}
+.grid .ph:first-child{grid-row:span 2}
+.album .meta{padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+.album .meta b{font-size:15px} .album .meta span{font-size:11px;color:var(--gray)}
+.cnt{font-size:11px;font-weight:700;background:var(--yellow);padding:3px 8px;border-radius:999px}
+
+/* 소통 */
+.mood{background:var(--card);border-radius:20px;padding:16px}
+.mood .q{font-size:15px;font-weight:700;margin-bottom:12px}
+.moods{display:flex;justify-content:space-between}
+.moods span{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px;color:var(--gray);font-weight:600}
+.moods i{color:var(--ink);width:42px;height:42px;border-radius:50%;background:var(--paper);display:grid;place-items:center;font-style:normal;font-size:20px}
+.moods .on i{background:var(--yellow)} .moods .on{color:var(--ink)}
+.post{background:var(--card);border-radius:18px;padding:14px;margin-bottom:10px}
+.who{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:12px;font-weight:700}
+.av.y{background:var(--yellow)}
+.who b{font-size:13px} .who small{font-size:11px;color:var(--gray)}
+.who .md{margin-left:auto;color:var(--gray);display:flex}
+.post p{font-size:13.5px;line-height:1.55}
+.write{display:flex;gap:8px;padding:10px 16px 12px;background:var(--paper)}
+.write div{flex:1;background:var(--card);border-radius:999px;padding:11px 16px;font-size:13px;color:var(--gray)}
+.write span{background:var(--ink);color:var(--yellow);border-radius:999px;padding:11px 16px;font-size:13px;font-weight:700}
+
+/* 공모전 */
+.seg{display:flex;background:var(--card);border-radius:999px;padding:4px;margin:4px 0 14px}
+.seg span{flex:1;text-align:center;font-size:12.5px;font-weight:700;padding:8px 0;border-radius:999px;color:var(--gray)}
+.seg span.on{background:var(--ink);color:#fff}
+.cn{background:var(--card);border-radius:20px;padding:12px;margin-bottom:10px;display:flex;gap:12px}
+.poster{width:72px;height:96px;border-radius:12px;flex:none;background:linear-gradient(160deg,#d6dde3,#8696a3)}
+.poster.y{background:linear-gradient(160deg,#ffe28a,#e0a800)}
+.cn .body{flex:1;min-width:0}
+.cn .h{display:flex;gap:6px;align-items:center;margin-bottom:4px}
+.dday{font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--paper)}
+.dday.hot{background:var(--yellow)}
+.cn b{font-size:14.5px;display:block;line-height:1.35}
+.cn .org{font-size:11.5px;color:var(--gray);margin:2px 0 8px}
+.team{display:flex;align-items:center;gap:6px}
+.dots{display:flex}
+.dots i{width:22px;height:22px;border-radius:50%;background:var(--line);border:2px solid #fff;margin-left:-6px;font-style:normal;font-size:11px;font-weight:700;display:grid;place-items:center}
+.dots i:first-child{margin-left:0}
+.dots i.y{background:var(--yellow)}
+.team small{font-size:11.5px;font-weight:700;flex:1;white-space:nowrap}
+.join{font-size:12px;font-weight:700;background:var(--ink);color:var(--yellow);padding:6px 11px;border-radius:999px}
+.join.done{background:var(--paper);color:var(--ink)}
+.fab{position:absolute;right:18px;bottom:92px;background:var(--yellow);font-size:13.5px;font-weight:800;padding:13px 18px;border-radius:999px;box-shadow:0 6px 18px rgba(38,38,42,.18)}
+
+.job{background:var(--card);border-radius:20px;padding:14px;margin-bottom:10px}
+.job .for{font-size:11px;color:var(--gray);font-weight:600;margin-bottom:4px}
+.job b{font-size:15px;display:block;line-height:1.35}
+.job p{font-size:12.5px;color:#4a4a4e;margin:6px 0 10px;line-height:1.5}
+.roles{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.role{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:5px 9px;border-radius:8px;border:1.5px solid var(--ink)}
+.role.full{border-color:var(--line);color:var(--gray);text-decoration:line-through}
+.job .ft{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.job .ft small{font-size:11.5px;color:var(--gray);flex:1}
+.foot{font-size:12px;color:var(--gray);margin-top:40px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- 로고 심볼: 뷰파인더 모서리 + 달/렌즈(옐로) + 바람 물결(風流) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol><symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol><symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol><symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H8a6 6 0 1 1 5.7-7.9A4.5 4.5 0 1 1 17.5 19z"/></symbol><symbol id="i-rain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 13.5A4 4 0 0 0 15 6a6 6 0 0 0-11 3.5A4 4 0 0 0 5 17"/><path d="M8 15v4M12 17v4M16 15v4"/></symbol><symbol id="i-wind" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/></symbol><symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol><symbol id="i-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/></symbol><symbol id="i-cut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></symbol><symbol id="i-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></symbol><symbol id="i-drone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="5" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/><path d="M7 7l2 2M17 7l-2 2M7 17l2-2M17 17l-2-2"/></symbol><symbol id="i-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="mark" viewBox="0 0 64 64">
+    <path d="M6 20V10a4 4 0 0 1 4-4h10M44 6h10a4 4 0 0 1 4 4v10M58 44v10a4 4 0 0 1-4 4H44M20 58H10a4 4 0 0 1-4-4V44" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="32" cy="29" r="13" fill="var(--yellow)"/>
+    <path d="M13 41c6-5 12-5 19 0s13 5 19 0" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="mark-mono" viewBox="0 0 64 64">
+    <path d="M6 20V10a4 4 0 0 1 4-4h10M44 6h10a4 4 0 0 1 4 4v10M58 44v10a4 4 0 0 1-4 4H44M20 58H10a4 4 0 0 1-4-4V44" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="32" cy="29" r="13" fill="currentColor"/>
+    <path d="M13 41c6-5 12-5 19 0s13 5 19 0" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<h2>CI — 풍류 PUNGLYU</h2>
+<div class="ci">
+  <div class="panel">
+    <div class="logo-main">
+      <svg width="104" height="104" style="color:var(--ink)"><use href="#mark"/></svg>
+      <div class="wordmark"><div class="ko han">風流</div><div class="en">PUNGLYU</div></div>
+    </div>
+    <div class="variants">
+      <div class="v-ink"><svg width="64" height="64" style="color:#fff"><use href="#mark"/></svg></div>
+      <div class="v-yel"><svg width="64" height="64" style="color:var(--ink)"><use href="#mark-mono"/></svg></div>
+      <div class="v-gray"><svg width="64" height="64" style="color:var(--ink)"><use href="#mark"/></svg></div>
+    </div>
+    <p class="story"><b>뷰파인더의 네 모서리</b> 안에 <b>노란 달(렌즈)</b>이 뜨고, 그 아래로 <b>바람이 흐릅니다</b>.
+    風流(바람과 흐름)를 카메라와 드론의 눈으로 담는 동아리라는 뜻입니다. 네 모서리는 드론의 네 프로펠러이기도 합니다.</p>
+  </div>
+  <div class="panel">
+    <div class="swatches">
+      <div class="sw" style="background:var(--yellow)">풍류 옐로<small>#FFC629 · 면 강조</small></div>
+      <div class="sw" style="background:var(--ink);color:#fff">먹<small>#26262A · 글씨·버튼</small></div>
+      <div class="sw" style="background:var(--sky);color:#fff">하늘 청회색<small>#4E6E8C · 일정·태그</small></div>
+      <div class="sw" style="background:var(--paper);border:1px solid var(--line)">바탕 회색<small>#F5F4F0</small></div>
+      <div class="sw" style="background:var(--gray);color:#fff">보조 회색<small>#6B6963</small></div>
+      <div class="sw" style="background:var(--yellow-soft)">옅은 옐로<small>#FFF3CC</small></div>
+    </div>
+    <div class="type">
+      <div class="big"><span class="han">風流</span> 로고는 명조 한자, 한글은 Pretendard</div>
+      <div class="body">제목은 굵게, 본문은 보통 굵기로. 휴대폰에서 잘 읽히는 글꼴입니다.</div>
+      <div class="en">ENGLISH · LIGHT · WIDE</div>
+    </div>
+    <p class="story">규칙: 옐로 위에는 항상 먹색 글씨. 흰 글씨를 옐로에 얹지 않습니다(잘 안 보임).</p>
+  </div>
+</div>
+
+<h2>앱 화면 시안 — 휴대폰</h2>
+<div class="phones">
+
+  <!-- 홈 -->
+  <div>
+  <div class="phone">
+    <div class="top"><div class="brand"><svg width="26" height="26" style="color:var(--ink)"><use href="#mark"/></svg><span class="han">風流</span> <small>PUNGLYU</small></div><div class="bell"><svg width="16" height="16"><use href="#i-bell"/></svg></div></div>
+    <div class="scroll">
+      <div class="hero">
+        <div class="k">다가오는 촬영</div>
+        <div class="t">한강 야경 드론 출사</div>
+        <div class="m">12월 20일(토) 오후 5시 · 여의도 한강공원</div>
+        <span class="btn">참석할게요</span>
+        <svg width="120" height="120" style="color:var(--ink);opacity:.12"><use href="#mark-mono"/></svg>
+      </div>
+      <div class="sec"><b>공지</b><span>전체 보기</span></div>
+      <div class="list">
+        <div class="row"><span class="pin">고정</span><div class="tt">2027 신입 부원 모집 안내</div><span class="dt">12.14</span></div>
+        <div class="row"><div class="tt">드론 비행 승인 신청 방법</div><span class="dt">12.10</span></div>
+        <div class="row"><div class="tt">장비 대여 규칙 바뀜</div><span class="dt">12.03</span></div>
+      </div>
+      <div class="sec"><b>이번 달 일정</b><span>연간 일정 →</span></div>
+      <div class="list">
+        <div class="row"><div class="date"><b>20</b><small>토</small></div><div class="tt">한강 야경 출사</div><span class="tag">촬영</span></div>
+        <div class="row"><div class="date"><b>27</b><small>토</small></div><div class="tt">송년 상영회</div><span class="tag">모임</span></div>
+      </div>
+    </div>
+    <div class="tabs"><a class="on"><i></i>홈</a><a><i></i>공모전</a><a><i></i>사진</a><a><i></i>소통</a><a><i></i>내 정보</a></div>
+  </div>
+  <div class="cap">① 홈 — 다가오는 촬영 · 공지 · 일정</div>
+  </div>
+
+  <!-- 공모전 -->
+  <div>
+  <div class="phone">
+    <div class="top"><div class="brand" style="font-size:22px">공모전</div><div class="bell"><svg width="16" height="16"><use href="#i-search"/></svg></div></div>
+    <div class="scroll">
+      <div class="seg"><span class="on">공모전</span><span>팀원 모집</span><span>내 참여</span></div>
+      <div class="cn"><div class="poster y"></div><div class="body">
+        <div class="h"><span class="dday hot">D-5</span><span class="tag">영상</span></div>
+        <b>청소년 숏폼 영상 공모전</b><div class="org">문화체육관광부 · 대상 300만원</div>
+        <div class="team"><span class="dots"><i class="y">민</i><i>서</i></span><small>2/4명 모임</small><span class="join">함께하기</span></div>
+      </div></div>
+      <div class="cn"><div class="poster"></div><div class="body">
+        <div class="h"><span class="dday">D-18</span><span class="tag">드론</span></div>
+        <b>대한민국 드론 영상제</b><div class="org">한국드론협회 · 상금 총 1천만원</div>
+        <div class="team"><span class="dots"><i class="y">준</i><i>하</i><i>윤</i></span><small>3/5명 모임</small><span class="join done">참여 중</span></div>
+      </div></div>
+      <div class="cn"><div class="poster"></div><div class="body">
+        <div class="h"><span class="dday">D-32</span><span class="tag">사진</span></div>
+        <b>우리 동네 풍경 사진전</b><div class="org">○○시청 · 개인 참가</div>
+        <div class="team"><small style="color:var(--gray)">개인전 · 정보만 공유</small></div>
+      </div></div>
+    </div>
+    <span class="fab">＋ 공모전 올리기</span>
+    <div class="tabs"><a><i></i>홈</a><a class="on"><i></i>공모전</a><a><i></i>사진</a><a><i></i>소통</a><a><i></i>내 정보</a></div>
+  </div>
+  <div class="cap">② 공모전 — 마감 D-day · 같이 할 사람 모으기</div>
+  </div>
+
+  <!-- 팀원 모집 -->
+  <div>
+  <div class="phone">
+    <div class="top"><div class="brand" style="font-size:22px">공모전</div><div class="bell"><svg width="16" height="16"><use href="#i-search"/></svg></div></div>
+    <div class="scroll">
+      <div class="seg"><span>공모전</span><span class="on">팀원 모집</span><span>내 참여</span></div>
+      <div class="job">
+        <div class="for">청소년 숏폼 영상 공모전 · 마감 D-5</div>
+        <b>60초 다큐 같이 만들 사람 구해요</b>
+        <p>기획·대본은 제가 합니다. 주말 이틀 촬영, 편집은 같이 나눠요.</p>
+        <div class="roles"><span class="role"><svg width="13" height="13"><use href="#i-video"/></svg> 촬영 1</span><span class="role"><svg width="13" height="13"><use href="#i-cut"/></svg> 편집 1</span><span class="role full"><svg width="13" height="13"><use href="#i-pen"/></svg> 기획</span></div>
+        <div class="ft"><span class="av y">민</span><small>김민준 · 23기 · 2/4명</small><span class="join">지원하기</span></div>
+      </div>
+      <div class="job">
+        <div class="for">대한민국 드론 영상제 · 마감 D-18</div>
+        <b>드론 조종 가능한 분 찾습니다</b>
+        <p>국가자격 있으면 좋아요. 강원도 1박 2일 촬영 예정.</p>
+        <div class="roles"><span class="role"><svg width="13" height="13"><use href="#i-drone"/></svg> 드론 조종 1</span><span class="role"><svg width="13" height="13"><use href="#i-music"/></svg> 음악·음향 1</span></div>
+        <div class="ft"><span class="av">준</span><small>박준호 · 22기 · 3/5명</small><span class="join">지원하기</span></div>
+      </div>
+    </div>
+    <span class="fab">＋ 모집글 쓰기</span>
+    <div class="tabs"><a><i></i>홈</a><a class="on"><i></i>공모전</a><a><i></i>사진</a><a><i></i>소통</a><a><i></i>내 정보</a></div>
+  </div>
+  <div class="cap">②-2 팀원 모집 — 필요한 역할을 걸고 지원받기</div>
+  </div>
+
+  <!-- 사진 -->
+  <div>
+  <div class="phone">
+    <div class="top"><div class="brand" style="font-size:22px">사진</div><div class="bell">＋</div></div>
+    <div class="scroll">
+      <div class="chips"><span class="chip on">전체</span><span class="chip">촬영</span><span class="chip">모임</span><span class="chip">공연·행사</span></div>
+      <div class="album">
+        <div class="ph a"><span class="note">대표 사진 자리</span></div>
+        <div class="meta"><div><b>가을 드론 출사 · 양평</b><br><span>2026.11.08 · 부원 14명</span></div><span class="cnt">86장</span></div>
+      </div>
+      <div class="album">
+        <div class="grid"><div class="ph b"></div><div class="ph c"></div><div class="ph d"></div></div>
+        <div class="meta"><div><b>신입 환영회</b><br><span>2026.09.12</span></div><span class="cnt">42장</span></div>
+      </div>
+    </div>
+    <div class="tabs"><a><i></i>홈</a><a><i></i>공모전</a><a class="on"><i></i>사진</a><a><i></i>소통</a><a><i></i>내 정보</a></div>
+  </div>
+  <div class="cap">③ 사진 — 행사별 사진첩, 누르면 크게</div>
+  </div>
+
+  <!-- 소통 -->
+  <div>
+  <div class="phone">
+    <div class="top"><div class="brand" style="font-size:22px">소통</div><div class="bell"><svg width="16" height="16"><use href="#i-bell"/></svg></div></div>
+    <div class="scroll">
+      <div class="mood">
+        <div class="q">오늘 기분은 어때요?</div>
+        <div class="moods">
+          <span class="on"><i><svg width="20" height="20"><use href="#i-sun"/></svg></i>맑음</span><span><i><svg width="20" height="20"><use href="#i-cloud"/></svg></i>구름</span><span><i><svg width="20" height="20"><use href="#i-rain"/></svg></i>비</span><span><i><svg width="20" height="20"><use href="#i-wind"/></svg></i>바람</span><span><i><svg width="20" height="20"><use href="#i-moon"/></svg></i>피곤</span>
+        </div>
+      </div>
+      <div class="sec"><b>오늘의 이야기</b><span>12월 15일</span></div>
+      <div class="post"><div class="who"><span class="av y">민</span><b>김민준</b><small>23기 · 5분 전</small><span class="md"><svg width="16" height="16"><use href="#i-sun"/></svg></span></div><p>어제 찍은 한강 타임랩스 편집 끝! 상영회 때 보여드릴게요</p></div>
+      <div class="post"><div class="who"><span class="av">서</span><b>이서연</b><small>24기 · 1시간 전</small><span class="md"><svg width="16" height="16"><use href="#i-wind"/></svg></span></div><p>토요일 바람 세다는데 드론 띄울 수 있을까요?</p></div>
+    </div>
+    <div class="write"><div>한마디 남기기…</div><span>올리기</span></div>
+    <div class="tabs"><a><i></i>홈</a><a><i></i>공모전</a><a><i></i>사진</a><a class="on"><i></i>소통</a><a><i></i>내 정보</a></div>
+  </div>
+  <div class="cap">④ 소통 — 오늘의 기분(날씨로 표현) · 한마디</div>
+  </div>
+
+</div>
+
+<p class="foot">시안입니다. 이름·일정·글은 모두 보기용 예시이고, 사진 자리는 색 면으로 비워 두었습니다.<br>
+기분을 날씨 아이콘(맑음·구름·비·바람·피곤)로 고르게 한 것은 촬영 동아리가 늘 날씨를 보기 때문입니다.</p>
+</div>
+</body>
+</html>
