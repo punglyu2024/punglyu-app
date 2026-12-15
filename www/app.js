@@ -32,6 +32,11 @@ const ICONS = {
   music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
   mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/>',
   star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  cloud: '<path d="M17.5 19H8a6 6 0 1 1 5.7-7.9A4.5 4.5 0 1 1 17.5 19z"/>',
+  rain: '<path d="M16 13.5A4 4 0 0 0 15 6a6 6 0 0 0-11 3.5A4 4 0 0 0 5 17"/><path d="M8 15v4M12 17v4M16 15v4"/>',
+  wind: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   dot: '<circle cx="12" cy="12" r="3"/>',
 };
 const ic = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ICONS.dot}</svg>`;
@@ -41,6 +46,8 @@ const MARK = `<img src="logo.svg" alt="">`;
 const ROLES = [['촬영', 'video'], ['편집', 'cut'], ['드론 조종', 'drone'], ['기획', 'pen'], ['음악·음향', 'music'], ['출연', 'mic'], ['디자인', 'star']];
 const roleIc = (r) => ic((ROLES.find((x) => x[0] === r) || [])[1] || 'dot', 'sm');
 const FIELDS = ['영상', '드론', '사진', '기타'];
+const MOODS = [['맑음', 'sun'], ['구름', 'cloud'], ['비', 'rain'], ['바람', 'wind'], ['피곤', 'moon']];
+const moodIc = (m) => ic((MOODS.find((x) => x[0] === m) || [])[1] || 'dot', 'sm');
 const KINDS = ['촬영', '모임', '공모전', '행사', '기타'];
 const SCHOOL = ['재학', '휴학', '졸업'];
 const STATUS = { pending: '승인 대기', active: '활동', inactive: '비활동', rejected: '반려' };
@@ -94,6 +101,10 @@ if (DEMO) {
     { id: 'r2', contest_id: 'k2', title: '드론 조종 가능한 분 찾습니다', body: '국가자격 있으면 좋아요. 강원도 1박 2일 촬영 예정.', roles: ['드론 조종', '음악·음향'], closed: false, author_id: 'd', created_at: d(4) },
   ];
   const apps = [{ recruit_id: 'r1', member_id: 'c', role: '기획', note: '대본 써 봤어요', status: '함께함', created_at: d(1) }];
+  const talks = [
+    { id: 't1', member_id: 'b', mood: '맑음', body: '어제 찍은 한강 타임랩스 편집 끝! 상영회 때 보여드릴게요', created_at: new Date(now - 5 * 60e3).toISOString() },
+    { id: 't2', member_id: 'c', mood: '바람', body: '토요일 바람 세다는데 드론 띄울 수 있을까요?', created_at: new Date(now - 60 * 60e3).toISOString() },
+  ];
   let me = null; const nid = () => crypto.randomUUID(), stamp = () => new Date().toISOString();
   const myId = () => rows.find((r) => r.user_id === me?.id)?.id;
   api = {
@@ -125,6 +136,9 @@ if (DEMO) {
     saveRecruit: async (id, p) => Object.assign(recruits.find((x) => x.id === id), p),
     delRecruit: async (id) => { recruits.splice(recruits.findIndex((x) => x.id === id), 1); },
     apps: async () => apps.map((x) => ({ ...x })),
+    talks: async () => talks.map((x) => ({ ...x })).sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    addTalk: async (p) => { talks.push({ ...p, id: nid(), member_id: myId(), created_at: stamp() }); },
+    delTalk: async (id) => { talks.splice(talks.findIndex((x) => x.id === id), 1); },
     applyRecruit: async (rid, role, note) => { apps.push({ recruit_id: rid, member_id: myId(), role, note, status: '지원', created_at: stamp() }); },
     setApp: async (rid, mid, status) => { apps.find((x) => x.recruit_id === rid && x.member_id === mid).status = status; },
     unapply: async (rid) => { apps.splice(apps.findIndex((x) => x.recruit_id === rid && x.member_id === myId()), 1); },
@@ -165,6 +179,9 @@ if (DEMO) {
     saveRecruit: async (id, p) => ok(await sb.from('recruits').update(p).eq('id', id)),
     delRecruit: async (id) => ok(await sb.from('recruits').delete().eq('id', id)),
     apps: async () => ok(await sb.from('recruit_apps').select('*').range(0, 4999)),
+    talks: async () => ok(await sb.from('talks').select('*').order('created_at', { ascending: false }).limit(100)),
+    addTalk: async (p) => ok(await sb.from('talks').insert(p)),
+    delTalk: async (id) => ok(await sb.from('talks').delete().eq('id', id)),
     applyRecruit: async (rid, role, note) => ok(await sb.from('recruit_apps').insert({ recruit_id: rid, role, note })),
     setApp: async (rid, mid, status) => ok(await sb.from('recruit_apps').update({ status }).eq('recruit_id', rid).eq('member_id', mid)),
     unapply: async (rid) => ok(await sb.from('recruit_apps').delete().eq('recruit_id', rid).eq('member_id', me.id)),
@@ -212,7 +229,7 @@ async function route() {
     if (a === 'c') return b === 'new' ? contestForm() : b === 'r' || b === 'mine' ? contestsPage(b) : b ? contestPage(b) : contestsPage('');
     if (a === 'r') return b?.startsWith('new') ? recruitForm(new URLSearchParams(h.split('?')[1]).get('c')) : recruitPage(b);
     if (a === 'photos') return soonPage('사진', 'image', '행사·모임 사진첩은 다음 단계에서 엽니다.');
-    if (a === 'talk') return soonPage('소통', 'chat', '오늘의 기분과 한마디는 다음 단계에서 엽니다.');
+    if (a === 'talk') return talkPage();
     if (a === 'me') return mePage();
     if (a === 'admin' && isAdmin()) return b === 'list' ? roster() : b === 'm' ? memberEdit(h.split('/')[3]) : approvals();
     return home();
@@ -341,13 +358,14 @@ async function signOut() { await api.signOut(); user = me = null; go('#/'); }
 
 // ---------- 홈: 다가오는 일정 · 공지 · 이번 달 일정 ----------
 async function home() {
-  const [ns, evs] = await Promise.all([api.notices(), api.events()]);
+  const [ns, evs, ts] = await Promise.all([api.notices(), api.events(), api.talks()]);
   const now = new Date(), month = ymd(now).slice(0, 7);
   const next = evs.filter((e) => new Date(e.starts_at) >= now).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const thisMonth = next.filter((e) => ymd(e.starts_at).slice(0, 7) === month);
   ns.sort((a, b) => b.pinned - a.pinned || b.created_at.localeCompare(a.created_at));
   const n = next[0];
   view.innerHTML = `<div class="top"><a href="#/" class="brand">${MARK}<span class="han">風流</span><small>PUNGLYU</small></a></div>
+    ${talkBox()}${ts.slice(0, 2).map(postCard).join('')}<p class="small" style="margin:-2px 0 18px;text-align:right"><a href="#/talk">소통 더 보기 →</a></p>
     ${n ? `<a class="hero" href="#/events" style="display:block;text-decoration:none"><img class="bg" src="logo.svg" alt="">
       <div class="k">다가오는 ${esc(n.kind)}</div><div class="t">${esc(n.title)}</div><div class="m">${when(n.starts_at)}${n.place ? ' · ' + esc(n.place) : ''}</div></a>`
     : `<div class="hero none"><div class="k">다가오는 일정</div><div class="m muted" style="margin-top:6px">아직 잡힌 일정이 없습니다.</div></div>`}
@@ -355,6 +373,7 @@ async function home() {
     <div class="list">${ns.slice(0, 5).map((x) => `<a class="row" href="#/n/${x.id}">${x.pinned ? '<span class="pin">고정</span>' : ''}<span class="tt">${esc(x.title)}</span><span class="dt">${md(x.created_at)}</span></a>`).join('') || '<div class="empty">공지가 없습니다.</div>'}</div>
     <h2>이번 달 일정 <a href="#/events">연간 일정 →</a></h2>
     <div class="list">${thisMonth.map((e) => evRow(e)).join('') || '<div class="empty">이번 달 남은 일정이 없습니다.</div>'}</div>`;
+  bindTalk(home);
 }
 const evRow = (e, del) => { const x = new Date(e.starts_at); return `<div class="row"><div class="date"><b>${x.getDate()}</b><small>${WD[x.getDay()]}</small></div><div class="tt">${esc(e.title)}<div class="small muted" style="font-weight:400">${when(e.starts_at).replace(/^\d+월 \d+일\(.\) /, '')}${e.place ? ' · ' + esc(e.place) : ''}</div></div><span class="tag">${esc(e.kind)}</span>${del && isAdmin() ? `<button class="btn ghost sm" data-del-ev="${e.id}" aria-label="${esc(e.title)} 지우기">지우기</button>` : ''}</div>`; };
 
@@ -541,6 +560,33 @@ async function recruitPage(id) {
     try { await api.applyRecruit(id, f.role.value, f.note.value.trim()); toast('지원했습니다. 글쓴이가 답하면 여기서 보입니다'); again(); }
     catch (err) { $('#go').disabled = false; $('#msg').textContent = '지원하지 못했습니다: ' + err.message; }
   };
+}
+
+// ---------- 소통: 오늘의 기분(날씨) + 한마디 ----------
+const ago = (d) => { const m = Math.round((Date.now() - new Date(d)) / 60e3); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : md(d); };
+const talkBox = () => `<form class="mood" id="tf"><p class="q">오늘 기분은 어때요?</p>
+  <div class="moods" role="radiogroup" aria-label="오늘의 기분">${MOODS.map(([k, i]) => `<label><input type="radio" name="mood" value="${k}"><i>${ic(i)}</i><span>${k}</span></label>`).join('')}</div>
+  <div class="talk-in"><input name="body" maxlength="300" placeholder="한마디 남기기…" aria-label="한마디"><button class="btn sm" id="tgo">올리기</button></div></form>`;
+const postCard = (t) => `<div class="post"><div class="who"><span class="av ${t.member_id === me.id ? 'y' : ''}">${esc(nick(pname(t.member_id)))}</span><b>${esc(pname(t.member_id))}</b>
+  <small>${people[t.member_id]?.entry_year || ''} 입부 · ${ago(t.created_at)}</small>${t.mood ? `<span class="md" title="${esc(t.mood)}">${moodIc(t.mood)}</span>` : ''}</div>
+  ${t.body ? `<p>${esc(t.body)}</p>` : `<p class="muted">오늘 기분: ${esc(t.mood)}</p>`}
+  ${t.member_id === me.id || isAdmin() ? `<p style="margin-top:6px"><button class="btn ghost sm" data-del-talk="${t.id}">지우기</button></p>` : ''}</div>`;
+function bindTalk(again) {
+  const f = $('#tf');
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const mood = f.mood.value || null, body = f.body.value.trim();
+    if (!mood && !body) { toast('기분을 고르거나 한마디를 적어 주세요'); return; }
+    $('#tgo').disabled = true;
+    try { await api.addTalk({ mood, body }); toast('올렸습니다'); again(); }
+    catch (err) { $('#tgo').disabled = false; toast('올리지 못했습니다: ' + err.message); }
+  };
+  $$('[data-del-talk]').forEach((b) => b.onclick = async () => { if (!confirm('이 글을 지울까요?')) return; await api.delTalk(b.dataset.delTalk); toast('지웠습니다'); again(); });
+}
+async function talkPage() {
+  const ts = await api.talks();
+  view.innerHTML = `${top('소통')}${talkBox()}<h2>이야기 <span class="more">${ts.length}개</span></h2>${ts.map(postCard).join('') || '<div class="card empty">아직 올라온 한마디가 없습니다.</div>'}`;
+  bindTalk(talkPage);
 }
 
 function soonPage(title, icon, text) {
