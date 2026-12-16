@@ -139,6 +139,7 @@ if (DEMO) {
     talks: async () => talks.map((x) => ({ ...x })).sort((a, b) => b.created_at.localeCompare(a.created_at)),
     addTalk: async (p) => { talks.push({ ...p, id: nid(), member_id: myId(), created_at: stamp() }); },
     delTalk: async (id) => { talks.splice(talks.findIndex((x) => x.id === id), 1); },
+    savePush: async () => {}, removePush: async () => {},
     applyRecruit: async (rid, role, note) => { apps.push({ recruit_id: rid, member_id: myId(), role, note, status: '지원', created_at: stamp() }); },
     setApp: async (rid, mid, status) => { apps.find((x) => x.recruit_id === rid && x.member_id === mid).status = status; },
     unapply: async (rid) => { apps.splice(apps.findIndex((x) => x.recruit_id === rid && x.member_id === myId()), 1); },
@@ -182,6 +183,8 @@ if (DEMO) {
     talks: async () => ok(await sb.from('talks').select('*').order('created_at', { ascending: false }).limit(100)),
     addTalk: async (p) => ok(await sb.from('talks').insert(p)),
     delTalk: async (id) => ok(await sb.from('talks').delete().eq('id', id)),
+    savePush: async (j) => ok(await sb.from('push_subs').upsert({ endpoint: j.endpoint, sub: j })),
+    removePush: async (endpoint) => ok(await sb.from('push_subs').delete().eq('endpoint', endpoint)),
     applyRecruit: async (rid, role, note) => ok(await sb.from('recruit_apps').insert({ recruit_id: rid, role, note })),
     setApp: async (rid, mid, status) => ok(await sb.from('recruit_apps').update({ status }).eq('recruit_id', rid).eq('member_id', mid)),
     unapply: async (rid) => ok(await sb.from('recruit_apps').delete().eq('recruit_id', rid).eq('member_id', me.id)),
@@ -607,8 +610,30 @@ function mePage() {
       <div class="btns" style="margin-top:14px"><a class="btn ghost sm" href="#/edit">고치기</a><a class="btn ghost sm" href="#/password">비밀번호 바꾸기</a><button class="btn ghost sm" id="out">로그아웃</button></div></div>
     <p class="small muted">휴대전화·학번·이메일은 나와 관리자만 봅니다. <a href="#/privacy">개인정보 안내</a></p>
     ${isAdmin() ? `<h2>관리자</h2><div class="list"><a class="row" href="#/admin"><span class="tt">가입 승인</span><span class="dt">→</span></a><a class="row" href="#/admin/list"><span class="tt">부원 명부 · 직함 · 관리자 지정</span><span class="dt">→</span></a></div>
-      <p class="small muted">단체 메일은 다음 단계에서 엽니다.</p>` : ''}`;
+      <div id="push"></div><p class="small muted">단체 메일은 다음 단계에서 엽니다.</p>` : ''}`;
   $('#out').onclick = signOut;
+  if (isAdmin()) pushCard($('#push'));
+}
+
+// ---------- 관리자 휴대폰 알림: 새 가입 신청이 오면 알려 줌(보내는 쪽 supabase/functions/notify-new-member). 협회 앱에서 옮김 ----------
+const VAPID = 'BEjej658-hruP_HIsvSvKNrh3zdnqfymoKYSEWig20t6BFwgngI38HTJBWArX1LmFFAMwHSvaV0Q3ya2OpvS1jQ';
+const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+async function pushCard(box) {
+  // ready 가 안 오면(서비스워커 실패) 칸이 비지 않게 5초만 기다림
+  const reg = 'serviceWorker' in navigator && 'PushManager' in window
+    ? await Promise.race([navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready), new Promise((r) => setTimeout(() => r(null), 5000))]).catch(() => null) : null;
+  const sub = reg && Notification.permission === 'granted' ? await reg.pushManager.getSubscription() : null;
+  const iosBrowser = isIOS && !standalone();
+  box.innerHTML = `<div class="card"><b>휴대폰 알림</b>${sub
+    ? '<p class="small" style="margin:6px 0 0">이 휴대폰에 알림이 켜져 있습니다. 새 가입 신청이 들어오면 알려 드립니다. <button class="btn sm ghost" id="pushOff">끄기</button></p>'
+    : `<p class="small" style="margin:6px 0 10px">새 가입 신청이 들어오면 이 휴대폰으로 알려 드립니다.${iosBrowser ? ' 아이폰은 먼저 사파리에서 <b>공유 → 홈 화면에 추가</b>로 설치한 뒤, 설치한 앱에서 켜 주세요.' : !reg ? ' 이 화면에서는 알림을 켤 수 없습니다. 휴대폰 홈 화면의 <b>風流 아이콘</b>으로 열어 주세요.' : ''}</p><button class="btn" id="pushOn" ${reg && !iosBrowser ? '' : 'disabled'}>알림 켜기</button> <span class="small" id="pushMsg" role="status"></span>`}</div>`;
+  const say = (t) => { const m = box.querySelector('#pushMsg'); if (m) m.textContent = t; };
+  box.querySelector('#pushOff')?.addEventListener('click', async () => { await api.removePush(sub.endpoint); await sub.unsubscribe(); pushCard(box); });
+  box.querySelector('#pushOn')?.addEventListener('click', async () => {
+    if (await Notification.requestPermission() !== 'granted') return say('알림이 허용되지 않았습니다. 휴대폰 설정에서 이 앱의 알림을 켜 주세요.');
+    try { await api.savePush((await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID) })).toJSON()); pushCard(box); }
+    catch (e) { say('켜지 못했습니다: ' + (e.message || e)); }
+  });
 }
 async function approvals() {
   const rows = await api.list();
