@@ -220,6 +220,7 @@ async function page() {
   const h = location.hash || '#/';
   {
     if (h === '#/privacy') return privacyPage();
+    if (h === '#/app') return guidePage();
     if (!user) return h === '#/login' ? pwLoginPage() : loginPage();
     if (h === '#/login') { location.replace('#/'); return; }
     if (h === '#/password') return pwForm(hasPw());
@@ -254,7 +255,8 @@ function loginPage() {
     <form class="form card" id="f"><label>개인 이메일<input type="email" name="email" required autocomplete="email" inputmode="email" placeholder="example@gmail.com"></label>
     <p class="small muted" style="margin-top:-6px">학교 메일(ac.kr)은 졸업하면 사라져서 받지 않습니다. 지메일·네이버 등 <b>개인 메일</b>을 써 주세요.</p>
     <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">인증번호 받기</button></form>
-    <p class="muted small" style="text-align:center">가입 승인을 받으셨나요? <a href="#/login"><b>비밀번호로 로그인</b></a></p>`;
+    <p class="muted small" style="text-align:center">가입 승인을 받으셨나요? <a href="#/login"><b>비밀번호로 로그인</b></a></p>
+    <p class="muted small" style="text-align:center"><a href="#/app">처음이세요? <b>가입·설치 안내 보기</b></a></p>`;
   const f = $('#f');
   f.onsubmit = async (e) => {
     e.preventDefault();
@@ -686,6 +688,82 @@ function privacyPage() {
   tabs();
 }
 
+// ---------- 카톡으로 보내는 가입·설치 안내(#/app): 큰 글씨, 휴대폰별 한 가지 길. 협회 앱 안내를 옮겨 옴 ----------
+let installEvt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; document.querySelectorAll('[data-install]').forEach((b) => (b.hidden = false)); });
+addEventListener('appinstalled', () => { const el = $('#inst-msg'); if (el) el.innerHTML = '<b>설치됐습니다.</b> 휴대폰 홈 화면의 <b>風流 아이콘</b>을 눌러 여세요.'; });
+const UA = navigator.userAgent;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isIOS = /iPhone|iPad|iPod/.test(UA), isIOSChrome = isIOS && /CriOS/i.test(UA);
+const isAndroid = /Android/i.test(UA), isSamsung = /SamsungBrowser/i.test(UA);
+const inKakao = /KAKAOTALK/i.test(UA), inOtherApp = /NAVER\(inapp|BAND\/|Instagram|FBAN|FBAV|Line\//i.test(UA);
+const svg = (d) => `<svg class="ibtn" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const IC = {
+  share: svg('<path d="M12 3v12M8 7l4-4 4 4"/><path d="M8 11H6v10h12V11h-2"/>'),
+  add: svg('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/>'),
+  dots: svg('<circle cx="12" cy="5" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/>'),
+  menu: svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+};
+const step = (n, t, pic = '') => `<li><span class="istep-n">${n}</span><span>${t}${pic ? `<span class="istep-pic">${pic}</span>` : ''}</span></li>`;
+const GUIDE = {
+  iphone: { name: '아이폰 (사파리)', steps: [
+    ['화면 맨 아래 <b>주소창 왼쪽</b>에 있는 <b>가로줄 세 개 버튼</b>을 누르세요. 주소(punglyu…) 바로 앞에 있습니다.', IC.menu + '<em>주소창 왼쪽</em>'],
+    ['열린 메뉴에서 <b>공유</b>를 누르세요. 네모에서 화살표가 위로 나온 모양입니다.', IC.share + '<em>공유</em>'],
+    ['아래에서 올라온 목록을 <b>손가락으로 위로 올려</b> <b>홈 화면에 추가</b>를 찾아 누르세요.', IC.add + '<em>홈 화면에 추가</em>'],
+    ['화면 <b>오른쪽 위</b>의 <b>추가</b>를 누르면 끝입니다.', '<em>추가</em>'],
+  ], help: [
+    ['아래쪽에 가로줄 세 개 버튼이 안 보여요', '화면을 손가락으로 <b>살짝 아래로 내리면</b> 아래쪽 막대가 다시 나타납니다.'],
+    ['가로줄 버튼 대신 아래 가운데에 공유 버튼이 바로 보여요', '예전 아이폰 화면입니다. 1번은 건너뛰고 그 <b>공유 버튼</b>을 바로 누른 뒤 3번부터 하세요.'],
+    ['목록에 ‘홈 화면에 추가’가 없어요', '목록 맨 아래 <b>작업 편집…</b>을 눌러 ‘홈 화면에 추가’ 옆의 <b>＋</b>를 누르세요.'],
+  ] },
+  iphoneChrome: { name: '아이폰 (크롬)', steps: [
+    ['주소창 <b>오른쪽</b>의 <b>공유 버튼</b>을 누르세요.', IC.share + '<em>공유</em>'],
+    ['목록을 위로 올려 <b>홈 화면에 추가</b>를 누르세요.', IC.add + '<em>홈 화면에 추가</em>'],
+    ['오른쪽 위 <b>추가</b>를 누르면 끝입니다.', '<em>추가</em>'],
+  ], help: [['안 될 때', '아이폰 기본 <b>사파리</b>로 이 주소를 열어서 하시면 가장 확실합니다.']] },
+  galaxy: { name: '갤럭시 (삼성 인터넷)', steps: [
+    ['화면 <b>맨 아래 오른쪽</b>의 <b>줄 세 개 버튼</b>을 누르세요.', IC.menu + '<em>메뉴</em>'],
+    ['<b>현재 페이지 추가</b>(또는 ‘페이지 추가’)를 누르세요.', IC.add + '<em>현재 페이지 추가</em>'],
+    ['<b>홈 화면</b>을 고르고 <b>추가</b>를 누르면 끝입니다.', '<em>홈 화면</em><em>추가</em>'],
+  ], help: [['버튼이 안 보여요', '화면을 <b>살짝 아래로 내리면</b> 아래쪽 막대가 다시 나타납니다.']] },
+  android: { name: '안드로이드 (크롬)', steps: [
+    ['화면 <b>오른쪽 위</b>의 <b>점 세 개 버튼</b>을 누르세요.', IC.dots + '<em>더보기</em>'],
+    ['<b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 누르세요.', IC.add + '<em>홈 화면에 추가</em>'],
+    ['<b>설치</b>(또는 추가)를 누르면 끝입니다.', '<em>설치</em>'],
+  ], help: [['목록에 안 보여요', '목록을 <b>위로 올려</b> 보세요. 그래도 없으면 이 주소를 <b>크롬</b>으로 여세요.']] },
+};
+const guideHtml = (g) => `<ol class="istep">${g.steps.map(([t, pic], i) => step(i + 1, t, pic)).join('')}</ol>`
+  + `<div class="istep-help"><b>잘 안 될 때</b>${g.help.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`;
+function guidePage() {
+    // 카톡 안 브라우저는 앱 설치가 안 되고 로그인도 자주 풀림 → 카톡의 '외부 브라우저로 열기'로 한 번 자동으로 넘김
+  const kakaoOut = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+  if (inKakao && !sessionStorage.getItem('kakao-out')) { sessionStorage.setItem('kakao-out', '1'); location.href = kakaoOut; }
+  const mine = isIOSChrome ? 'iphoneChrome' : isIOS ? 'iphone' : isSamsung ? 'galaxy' : isAndroid ? 'android' : '';
+  let inst;
+  if (standalone()) inst = '<p class="istep-big"><b>이미 앱으로 쓰고 계십니다.</b></p>';
+  else if (inKakao) inst = `<p class="istep-big">카카오톡 안에서는 설치가 안 됩니다.<br>아래 버튼을 눌러 <b>인터넷</b>으로 열어 주세요.</p><a class="btn istep-btn" href="${kakaoOut}">인터넷으로 열기</a>
+      <p class="small muted">버튼이 안 되면: 오른쪽 아래(또는 위)의 <b>⋮</b> → <b>다른 브라우저로 열기</b>.</p>`;
+  else if (inOtherApp) inst = `<ol class="istep">${step(1, '화면 오른쪽 위(또는 아래)의 <b>⋮</b> 나 <b>…</b> 를 누르세요.', IC.dots)}${step(2, '<b>다른 브라우저로 열기</b>(또는 기본 브라우저로 열기)를 누르세요.')}${step(3, '열린 화면에서 이 안내를 다시 따라 하세요.')}</ol>`;
+  else if (mine) inst = `<p class="istep-who">지금 쓰시는 휴대폰: <b>${GUIDE[mine].name}</b></p>`
+      + (isAndroid && !isSamsung ? `<button class="btn istep-btn" data-install ${installEvt ? '' : 'hidden'}>이 버튼 하나로 설치하기</button>` : '')
+      + guideHtml(GUIDE[mine]);
+  else inst = `<p class="istep-big">지금은 <b>컴퓨터</b>로 보고 계십니다.<br>휴대폰에서 아래 주소를 열면 휴대폰에 맞는 설치 방법이 나옵니다.</p><p class="istep-url">${location.host}/app</p>`;
+  const others = Object.keys(GUIDE).filter((k) => k !== mine);
+  view.innerHTML = `${INTRO}<div class="istep-head"><h1>부원 가입 안내</h1><p class="muted">순서대로 따라 하시면 3분이면 됩니다.</p></div>
+    <div class="card"><h2 class="istep-h">가입하는 방법</h2><ol class="istep">
+      ${step(1, '아래 <b>가입 시작하기</b>를 누르고 <b>개인 이메일</b>(지메일·네이버 등)을 넣은 뒤 <b>인증번호 받기</b>를 누르세요. 학교 메일(ac.kr)은 졸업하면 없어져서 받지 않아요.', '<em>인증번호 받기</em>')}
+      ${step(2, '메일함에 온 <b>6자리 인증번호</b>를 넣으세요. 보낸 사람은 <b>風流 PUNGLYU</b>, 안 보이면 <b>스팸함</b>도 봐 주세요.')}
+      ${step(3, '<b>이름, 학번, 입부 연도(기수), 휴대전화, 재학·휴학·졸업</b>을 적으세요.')}
+      ${step(4, '개인정보 동의에 체크하고 <b>가입 신청</b>을 누르면 끝입니다.', '<em>가입 신청</em>')}
+      ${step(5, '지도교수님이나 회장이 확인해 승인하면 쓸 수 있어요. 그다음 인증번호로 한 번 들어와 <b>비밀번호</b>를 정하면, 이후로는 <b>이메일과 비밀번호</b>로 로그인합니다.')}</ol>
+      <a class="btn istep-btn go" href="#/">가입 시작하기</a></div>
+    <div class="card istep-card"><h2 class="istep-h">휴대폰에 앱처럼 깔기 <span class="opt">선택</span></h2>
+      <p class="small muted" style="margin-top:0">깔아 두면 홈 화면의 <b>風流 아이콘</b> 하나로 바로 열립니다. 깔지 않아도 가입·확인은 모두 됩니다.</p>
+      ${inst}<p id="inst-msg" class="istep-big" role="status"></p></div>
+    ${standalone() ? '' : `<details class="card istep-other"${mine ? '' : ' open'}><summary>다른 휴대폰 설치 방법 보기</summary>${(mine ? others : Object.keys(GUIDE)).map((k) => `<h3 class="istep-h">${GUIDE[k].name}</h3>${guideHtml(GUIDE[k])}`).join('')}</details>`}
+    <p class="small muted" style="text-align:center">문의: punglyu2024@gmail.com</p>`;
+  document.querySelectorAll('[data-install]').forEach((b) => (b.onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; b.hidden = true; }));
+}
 // 휴대폰 홈 화면 앱은 며칠씩 안 닫혀 옛 화면이 남음: 다시 볼 때 새 버전이 올라왔으면 새로 불러옴
 const MY_V = new URL(import.meta.url).searchParams.get('v');
 addEventListener('visibilitychange', async () => {

@@ -148,3 +148,29 @@ svg.i.sm{width:15px;height:15px;vertical-align:-2px}
 .post .who small{color:var(--gray);font-size:12px}
 .post .md{margin-left:auto;color:var(--ink)}
 .post p{margin:8px 0 0;font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+
+/* 가입·설치 안내(#/app) — 협회 앱에서 옮김 */
+.istep-head { text-align: center; margin: 8px 0 4px; }
+.istep-head h1 { font-size: 26px; line-height: 1.35; }
+.istep-icon { width: 72px; height: 72px; border-radius: 16px; display: block; margin: 0 auto 12px; }
+.istep-big { font-size: 19px; line-height: 1.7; }
+.istep { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 16px; }
+.istep li { display: flex; gap: 14px; align-items: flex-start; font-size: 19px; line-height: 1.6; }
+.istep-n { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--ink); color: #fff; }
+.istep-pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.istep-pic em { font-style: normal; font-size: 16px; font-weight: 700; padding: 6px 12px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); }
+.istep-pic .ibtn { width: 44px; height: 44px; padding: 8px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); color: var(--ink); box-sizing: border-box; }
+.istep-who { font-size: 18px; margin: 0 0 6px; }
+.istep-h { font-size: 20px; margin: 0 0 8px; }
+.istep-other h3.istep-h { margin-top: 18px; }
+.istep-url { font-size: 22px; font-weight: 700; word-break: break-all; color: var(--ink); }
+.istep-help { margin-top: 14px; font-size: 17px; }
+.istep-help summary, .istep-other > summary { cursor: pointer; padding: 10px 0; font-size: 17px; font-weight: 600; min-height: 44px; }
+.istep-help p { margin: 0 0 8px; line-height: 1.7; }
+.istep-btn { display: block; width: 100%; font-size: 20px; padding: 16px; margin-top: 14px; text-align: center; box-sizing: border-box; }
+.istep li, .istep-big, .istep-head h1 { word-break: keep-all; }
+.istep-h .opt { font-size: 14px; font-weight: 500; color: var(--gray); background: var(--paper); border-radius: 99px; padding: 2px 8px; margin-left: 6px; vertical-align: middle; }
+.istep-again { margin: 16px 0 0; padding: 14px 16px; background: var(--paper); border-radius: var(--r); font-size: 16px; line-height: 1.7; word-break: keep-all; }
+/* 가입 시작하기: 풍류 옐로로 눈에 띄게 */
+.istep-btn.go { background: var(--yellow); border-color: var(--yellow); color: var(--ink); box-shadow: 0 4px 14px rgba(255,198,41,.4); }
+.istep-btn.go:hover, .istep-btn.go:active { background: #F2B700; border-color: #F2B700; }
