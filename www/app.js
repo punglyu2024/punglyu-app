@@ -275,7 +275,7 @@ async function page() {
     if (a === 'c') return b === 'new' ? contestForm() : b === 'r' || b === 'mine' ? contestsPage(b) : b ? contestPage(b) : contestsPage('');
     if (a === 'r') return b?.startsWith('new') ? recruitForm(new URLSearchParams(h.split('?')[1]).get('c')) : recruitPage(b);
     if (a === 'photos') return b === 'new' ? albumForm() : b ? albumPage(b) : photosPage();
-    if (a === 'talk') return b === 'poll' ? (h.split('/')[3] === 'new' ? pollForm() : pollsPage()) : talkPage();
+    if (a === 'talk') return b === 'poll' ? (h.split('/')[3] === 'new' ? pollForm() : pollsPage(h.split('/')[3])) : talkPage();
     if (a === 'me') return mePage();
     if (a === 'admin' && isAdmin()) return b === 'list' ? roster() : b === 'm' ? memberEdit(h.split('/')[3]) : approvals();
     return home();
@@ -406,7 +406,8 @@ async function signOut() { await api.signOut(); user = me = null; go('#/'); }
 async function home() {
   const soft = (pr) => pr.catch((e) => { console.error(e); return []; });   // 소통·투표가 안 돼도 홈은 뜨게
   const [ns, evs, ts, pls, vts] = await Promise.all([api.notices(), api.events(), soft(api.talks()), soft(api.polls()), soft(api.votes())]);
-  const todo = pls.filter((p) => pollOpen(p) && !vts.some((v) => v.poll_id === p.id && v.member_id === me.id));   // 소통이 안 돼도 홈은 뜨게
+  const openPolls = pls.filter(pollOpen).sort((a, b) => b.created_at.localeCompare(a.created_at));   // 진행 중인 투표는 공지 맨 위에
+  const voted = (p) => vts.some((v) => v.poll_id === p.id && v.member_id === me.id);   // 소통이 안 돼도 홈은 뜨게
   const now = new Date(), month = ymd(now).slice(0, 7);
   const next = evs.filter((e) => new Date(e.starts_at) >= now).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const thisMonth = next.filter((e) => ymd(e.starts_at).slice(0, 7) === month);
@@ -414,12 +415,11 @@ async function home() {
   const n = next[0];
   view.innerHTML = `<div class="top"><a href="#/" class="brand">${MARK}<span class="han">風流</span><small>PUNGLYU</small></a></div>
     ${talkBox()}${ts.slice(0, 2).map(postCard).join('')}<p class="small" style="margin:-2px 0 18px;text-align:right"><a href="#/talk">소통 더 보기 →</a></p>
-    ${todo.length ? `<a class="row card" href="#/talk/poll" style="margin-bottom:14px">${ic('check')}<span class="tt">투표 ${todo.length}개가 기다려요<div class="small muted" style="font-weight:400">${esc(todo[0].title)}</div></span><span class="dt">→</span></a>` : ''}
     ${n ? `<a class="hero" href="#/events" style="display:block;text-decoration:none"><img class="bg" src="logo.svg" alt="">
       <div class="k">다가오는 ${esc(n.kind)}</div><div class="t">${esc(n.title)}</div><div class="m">${when(n.starts_at)}${n.place ? ' · ' + esc(n.place) : ''}</div></a>`
     : `<div class="hero none"><div class="k">다가오는 일정</div><div class="m muted" style="margin-top:6px">아직 잡힌 일정이 없습니다.</div></div>`}
     <h2>공지 ${isAdmin() ? `<a href="#/n/new">${ic('plus', 'sm')} 쓰기</a>` : ''}</h2>
-    <div class="list">${ns.slice(0, 5).map((x) => `<a class="row" href="#/n/${x.id}">${x.pinned ? '<span class="pin">고정</span>' : ''}<span class="tt">${esc(x.title)}</span><span class="dt">${md(x.created_at)}</span></a>`).join('') || '<div class="empty">공지가 없습니다.</div>'}</div>
+    <div class="list">${openPolls.map((p) => `<a class="row" href="#/talk/poll/${p.id}"><span class="pin vote">투표</span><span class="tt">${esc(p.title)}</span>${voted(p) ? '<span class="dt">참여함</span>' : '<span class="dday hot">투표하기</span>'}</a>`).join('')}${ns.slice(0, 5).map((x) => `<a class="row" href="#/n/${x.id}">${x.pinned ? '<span class="pin">고정</span>' : ''}<span class="tt">${esc(x.title)}</span><span class="dt">${md(x.created_at)}</span></a>`).join('') || (openPolls.length ? '' : '<div class="empty">공지가 없습니다.</div>')}</div>
     <h2>이번 달 일정 <a href="#/events">연간 일정 →</a></h2>
     <div class="list">${thisMonth.map((e) => evRow(e)).join('') || '<div class="empty">이번 달 남은 일정이 없습니다.</div>'}</div>`;
   bindTalk(home);
@@ -711,7 +711,7 @@ async function viewer(ps, i, a) {
 const talkSeg = (t) => `<nav class="seg"><a href="#/talk" class="${t ? '' : 'on'}">이야기</a><a href="#/talk/poll" class="${t ? 'on' : ''}">투표</a></nav>`;
 const pollOpen = (p) => !p.closed && (!p.closes_on || p.closes_on >= ymd(new Date()));
 const redo = new Set();   // '다시 고르기'를 누른 투표
-async function pollsPage() {
+async function pollsPage(focus) {
   const [ps, vs] = await Promise.all([api.polls(), api.votes()]);
   ps.sort((a, b) => pollOpen(b) - pollOpen(a) || b.created_at.localeCompare(a.created_at));
   view.innerHTML = `${top('소통', `<a class="btn sm" href="#/talk/poll/new">${ic('plus', 'sm')} 투표 만들기</a>`)}${talkSeg('poll')}
@@ -721,10 +721,11 @@ async function pollsPage() {
     const cs = $$('input:checked', f).map((x) => +x.value);
     if (!cs.length) { toast('하나 이상 골라 주세요'); return; }
     f.querySelector('button').disabled = true;
-    try { await api.vote(f.dataset.id, cs); redo.delete(f.dataset.id); toast('투표했습니다'); pollsPage(); }
+    try { await api.vote(f.dataset.id, cs); redo.delete(f.dataset.id); toast('투표했습니다'); pollsPage(f.dataset.id); }
     catch (err) { f.querySelector('button').disabled = false; toast('투표하지 못했습니다: ' + err.message); }
   });
-  $$('[data-redo]').forEach((b) => b.onclick = () => { redo.add(b.dataset.redo); pollsPage(); });
+  if (focus) document.getElementById('poll-' + focus)?.scrollIntoView({ block: 'center' });
+  $$('[data-redo]').forEach((b) => b.onclick = () => { redo.add(b.dataset.redo); pollsPage(b.dataset.redo); });
   $$('[data-close]').forEach((b) => b.onclick = async () => { if (!confirm('이 투표를 마감할까요? 더는 고를 수 없습니다.')) return; await api.savePoll(b.dataset.close, { closed: true }); toast('마감했습니다'); pollsPage(); });
   $$('[data-del-poll]').forEach((b) => b.onclick = async () => { if (!confirm('이 투표를 지울까요? 결과도 함께 지워집니다.')) return; await api.delPoll(b.dataset.delPoll); toast('지웠습니다'); pollsPage(); });
 }
@@ -735,11 +736,11 @@ function pollCard(p, vs) {
   const head = `<div class="poll-h"><b>${esc(p.title)}</b><div class="small muted">${esc(pname(p.member_id))} · ${voters}명 참여${p.multi ? ' · 여러 개 선택' : ''}</div>
     ${open ? (left !== null ? `<span class="dday ${left <= 2 ? 'hot' : ''}">${left ? 'D-' + left : '오늘 마감'}</span>` : '') : '<span class="dday end">마감</span>'}</div>`;
   const tail = `${open && own ? `<button class="btn ghost sm" data-close="${p.id}">마감하기</button>` : ''}${own ? `<button class="btn ghost sm" data-del-poll="${p.id}">지우기</button>` : ''}`;
-  if (open && (!mine.length || redo.has(p.id))) return `<form class="card poll" data-id="${p.id}">${head}
+  if (open && (!mine.length || redo.has(p.id))) return `<form class="card poll" id="poll-${p.id}" data-id="${p.id}">${head}
     ${p.options.map((o, i) => `<label class="pv-pick"><input type="${p.multi ? 'checkbox' : 'radio'}" name="c" value="${i}" ${mine.includes(i) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}
     <div class="btns" style="margin-top:10px"><button class="btn y">투표하기</button>${tail}</div></form>`;
   const n = p.options.map((_, i) => vs.filter((v) => v.choice === i)), max = Math.max(1, ...n.map((x) => x.length));
-  return `<div class="card poll">${head}
+  return `<div class="card poll" id="poll-${p.id}">${head}
     ${p.options.map((o, i) => `<div class="pv ${mine.includes(i) ? 'me' : ''}"><div class="pv-bar"><i style="width:${Math.round(n[i].length / max * 100)}%"></i><span>${mine.includes(i) ? ic('check', 'sm') : ''}${esc(o)}</span><b>${n[i].length}</b></div>
       ${n[i].length ? `<div class="pv-who">${n[i].map((v) => esc(pname(v.member_id))).join(', ')}</div>` : ''}</div>`).join('')}
     <div class="btns" style="margin-top:10px">${open ? `<button class="btn ghost sm" data-redo="${p.id}">다시 고르기</button>` : ''}${tail}</div></div>`;

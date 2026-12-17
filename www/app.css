@@ -206,3 +206,4 @@ svg.i.sm{width:15px;height:15px;vertical-align:-2px}
 .pv.me .pv-bar span{font-weight:700}
 .pv-who{font-size:12px;color:var(--gray);padding:4px 4px 0}
 .pv-opts{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.pin.vote{background:var(--yellow);color:var(--ink)}
