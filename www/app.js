@@ -38,6 +38,8 @@ const ICONS = {
   wind: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   dot: '<circle cx="12" cy="12" r="3"/>',
+  check: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/>',
+  next: '<path d="m9 18 6-6-6-6"/>',
 };
 const ic = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ICONS.dot}</svg>`;
 const MARK = `<img src="logo.svg" alt="">`;
@@ -65,6 +67,7 @@ const OWNER_MAIL = 'artforsoul@shingu.ac.kr';   // 최고 관리자(지도교수
 const isSchoolMail = (e) => e !== OWNER_MAIL && /\.(ac\.kr|edu)$/i.test(e.split('@')[1] || '');
 const ROLE_NAME = { member: '부원', admin: '관리자', owner: '최고 관리자' };
 
+const thumb = (path) => path.replace(/\.jpg$/, '_t.jpg');   // 목록용 작은 사진
 // ---------- 자료 통로: 실제(Supabase) / 체험(메모리) 두 가지가 같은 모양 ----------
 const DEMO = new URLSearchParams(location.search).has('demo') || !SUPABASE_KEY;
 let api;
@@ -105,6 +108,9 @@ if (DEMO) {
     { id: 't1', member_id: 'b', mood: '맑음', body: '어제 찍은 한강 타임랩스 편집 끝! 상영회 때 보여드릴게요', created_at: new Date(now - 5 * 60e3).toISOString() },
     { id: 't2', member_id: 'c', mood: '바람', body: '토요일 바람 세다는데 드론 띄울 수 있을까요?', created_at: new Date(now - 60 * 60e3).toISOString() },
   ];
+  const albums = [{ id: 'a1', title: '가을 정기 촬영', taken_on: dl(-20), member_id: 'b', created_at: d(20) }], photos = [], blobs = {};
+  const polls = [{ id: 'p1', title: '송년회 날짜 정해요', options: ['12월 20일(토)', '12월 21일(일)', '12월 27일(토)'], multi: true, closes_on: dl(5), closed: false, member_id: 'b', created_at: d(1) }];
+  const votes = [{ poll_id: 'p1', member_id: 'c', choice: 0 }, { poll_id: 'p1', member_id: 'd', choice: 2 }];
   let me = null; const nid = () => crypto.randomUUID(), stamp = () => new Date().toISOString();
   const myId = () => rows.find((r) => r.user_id === me?.id)?.id;
   api = {
@@ -140,6 +146,19 @@ if (DEMO) {
     addTalk: async (p) => { talks.push({ ...p, id: nid(), member_id: myId(), created_at: stamp() }); },
     delTalk: async (id) => { talks.splice(talks.findIndex((x) => x.id === id), 1); },
     savePush: async () => {}, removePush: async () => {},
+    albums: async () => albums.map((x) => ({ ...x })).sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    addAlbum: async (p) => { const x = { ...p, id: nid(), member_id: myId(), created_at: stamp() }; albums.push(x); return x; },
+    delAlbum: async (id) => { albums.splice(albums.findIndex((x) => x.id === id), 1); photos.splice(0, photos.length, ...photos.filter((x) => x.album_id !== id)); },
+    photos: async () => photos.map((x) => ({ ...x })),
+    addPhoto: async (album_id, big, small) => { const path = `${album_id}/${nid()}.jpg`; blobs[path] = URL.createObjectURL(big); blobs[thumb(path)] = URL.createObjectURL(small); photos.push({ id: nid(), album_id, path, member_id: myId(), created_at: stamp() }); },
+    delPhoto: async (x) => { photos.splice(photos.findIndex((y) => y.id === x.id), 1); },
+    urls: async (paths) => Object.fromEntries(paths.map((p) => [p, blobs[p] || 'icon-512.png'])),
+    polls: async () => polls.map((x) => ({ ...x })),
+    addPoll: async (p) => { polls.push({ ...p, id: nid(), closed: false, member_id: myId(), created_at: stamp() }); },
+    savePoll: async (id, p) => Object.assign(polls.find((x) => x.id === id), p),
+    delPoll: async (id) => { polls.splice(polls.findIndex((x) => x.id === id), 1); },
+    votes: async () => votes.map((x) => ({ ...x })),
+    vote: async (pid, cs) => { votes.splice(0, votes.length, ...votes.filter((v) => !(v.poll_id === pid && v.member_id === myId()))); cs.forEach((choice) => votes.push({ poll_id: pid, member_id: myId(), choice })); },
     applyRecruit: async (rid, role, note) => { apps.push({ recruit_id: rid, member_id: myId(), role, note, status: '지원', created_at: stamp() }); },
     setApp: async (rid, mid, status) => { apps.find((x) => x.recruit_id === rid && x.member_id === mid).status = status; },
     unapply: async (rid) => { apps.splice(apps.findIndex((x) => x.recruit_id === rid && x.member_id === myId()), 1); },
@@ -185,6 +204,24 @@ if (DEMO) {
     delTalk: async (id) => ok(await sb.from('talks').delete().eq('id', id)),
     savePush: async (j) => ok(await sb.from('push_subs').upsert({ endpoint: j.endpoint, sub: j })),
     removePush: async (endpoint) => ok(await sb.from('push_subs').delete().eq('endpoint', endpoint)),
+    albums: async () => ok(await sb.from('albums').select('*').order('created_at', { ascending: false }).limit(500)),
+    addAlbum: async (p) => ok(await sb.from('albums').insert(p).select().single()),
+    // 파일 지우기는 부원 누구나 되므로, 표에서 실제로 지워진 줄(권한 통과)의 파일만 지운다
+    delAlbum: async (id) => { const ps = ok(await sb.from('photos').select('path').eq('album_id', id)); if (ok(await sb.from('albums').delete().eq('id', id).select('id')).length && ps.length) ok(await sb.storage.from('photos').remove(ps.flatMap((x) => [x.path, thumb(x.path)]))); },
+    photos: async () => ok(await sb.from('photos').select('*').order('created_at').range(0, 9999)),
+    addPhoto: async (album_id, big, small) => {
+      const path = `${album_id}/${crypto.randomUUID()}.jpg`, st = sb.storage.from('photos');
+      ok(await st.upload(path, big, { contentType: 'image/jpeg' })); ok(await st.upload(thumb(path), small, { contentType: 'image/jpeg' }));
+      ok(await sb.from('photos').insert({ album_id, path }));
+    },
+    delPhoto: async (x) => { if (ok(await sb.from('photos').delete().eq('id', x.id).select('id')).length) ok(await sb.storage.from('photos').remove([x.path, thumb(x.path)])); },
+    urls: async (paths) => paths.length ? Object.fromEntries(ok(await sb.storage.from('photos').createSignedUrls(paths, 3600)).map((u) => [u.path, u.signedUrl])) : {},
+    polls: async () => ok(await sb.from('polls').select('*').order('created_at', { ascending: false }).limit(200)),
+    addPoll: async (p) => ok(await sb.from('polls').insert(p)),
+    savePoll: async (id, p) => ok(await sb.from('polls').update(p).eq('id', id)),
+    delPoll: async (id) => ok(await sb.from('polls').delete().eq('id', id)),
+    votes: async () => ok(await sb.from('poll_votes').select('poll_id,member_id,choice').range(0, 9999)),
+    vote: async (pid, cs) => { ok(await sb.from('poll_votes').delete().eq('poll_id', pid).eq('member_id', me.id)); if (cs.length) ok(await sb.from('poll_votes').insert(cs.map((choice) => ({ poll_id: pid, choice })))); },
     applyRecruit: async (rid, role, note) => ok(await sb.from('recruit_apps').insert({ recruit_id: rid, role, note })),
     setApp: async (rid, mid, status) => ok(await sb.from('recruit_apps').update({ status }).eq('recruit_id', rid).eq('member_id', mid)),
     unapply: async (rid) => ok(await sb.from('recruit_apps').delete().eq('recruit_id', rid).eq('member_id', me.id)),
@@ -214,7 +251,7 @@ const top = (title, right = '') => `<div class="top"><h1 style="margin:0">${titl
 const backTop = (href, title) => `<div class="top"><a class="round" href="${href}" aria-label="뒤로">${ic('back')}</a><b style="flex:1;margin-left:10px;font-size:17px">${title}</b></div>`;
 
 async function route() {
-  scrollTo(0, 0);
+  scrollTo(0, 0); $('#lb')?.remove();
   try { await page(); }   // await 해야 화면 함수의 오류가 아래 catch 로 온다
   catch (e) { console.error(e); view.innerHTML = `<h1>문제가 생겼습니다</h1><p class="err">${esc(e.message)}</p><p><a class="btn ghost" href="#/">처음으로</a></p>`; }
   finally { tabs(); }
@@ -237,8 +274,8 @@ async function page() {
     if (a === 'events') return b === 'new' && isAdmin() ? eventForm() : eventsPage();
     if (a === 'c') return b === 'new' ? contestForm() : b === 'r' || b === 'mine' ? contestsPage(b) : b ? contestPage(b) : contestsPage('');
     if (a === 'r') return b?.startsWith('new') ? recruitForm(new URLSearchParams(h.split('?')[1]).get('c')) : recruitPage(b);
-    if (a === 'photos') return soonPage('사진', 'image', '행사·모임 사진첩은 다음 단계에서 엽니다.');
-    if (a === 'talk') return talkPage();
+    if (a === 'photos') return b === 'new' ? albumForm() : b ? albumPage(b) : photosPage();
+    if (a === 'talk') return b === 'poll' ? (h.split('/')[3] === 'new' ? pollForm() : pollsPage()) : talkPage();
     if (a === 'me') return mePage();
     if (a === 'admin' && isAdmin()) return b === 'list' ? roster() : b === 'm' ? memberEdit(h.split('/')[3]) : approvals();
     return home();
@@ -367,7 +404,9 @@ async function signOut() { await api.signOut(); user = me = null; go('#/'); }
 
 // ---------- 홈: 다가오는 일정 · 공지 · 이번 달 일정 ----------
 async function home() {
-  const [ns, evs, ts] = await Promise.all([api.notices(), api.events(), api.talks().catch((e) => { console.error(e); return []; })]);   // 소통이 안 돼도 홈은 뜨게
+  const soft = (pr) => pr.catch((e) => { console.error(e); return []; });   // 소통·투표가 안 돼도 홈은 뜨게
+  const [ns, evs, ts, pls, vts] = await Promise.all([api.notices(), api.events(), soft(api.talks()), soft(api.polls()), soft(api.votes())]);
+  const todo = pls.filter((p) => pollOpen(p) && !vts.some((v) => v.poll_id === p.id && v.member_id === me.id));   // 소통이 안 돼도 홈은 뜨게
   const now = new Date(), month = ymd(now).slice(0, 7);
   const next = evs.filter((e) => new Date(e.starts_at) >= now).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const thisMonth = next.filter((e) => ymd(e.starts_at).slice(0, 7) === month);
@@ -375,6 +414,7 @@ async function home() {
   const n = next[0];
   view.innerHTML = `<div class="top"><a href="#/" class="brand">${MARK}<span class="han">風流</span><small>PUNGLYU</small></a></div>
     ${talkBox()}${ts.slice(0, 2).map(postCard).join('')}<p class="small" style="margin:-2px 0 18px;text-align:right"><a href="#/talk">소통 더 보기 →</a></p>
+    ${todo.length ? `<a class="row card" href="#/talk/poll" style="margin-bottom:14px">${ic('check')}<span class="tt">투표 ${todo.length}개가 기다려요<div class="small muted" style="font-weight:400">${esc(todo[0].title)}</div></span><span class="dt">→</span></a>` : ''}
     ${n ? `<a class="hero" href="#/events" style="display:block;text-decoration:none"><img class="bg" src="logo.svg" alt="">
       <div class="k">다가오는 ${esc(n.kind)}</div><div class="t">${esc(n.title)}</div><div class="m">${when(n.starts_at)}${n.place ? ' · ' + esc(n.place) : ''}</div></a>`
     : `<div class="hero none"><div class="k">다가오는 일정</div><div class="m muted" style="margin-top:6px">아직 잡힌 일정이 없습니다.</div></div>`}
@@ -594,8 +634,136 @@ function bindTalk(again) {
 }
 async function talkPage() {
   const ts = await api.talks();
-  view.innerHTML = `${top('소통')}${talkBox()}<h2>이야기 <span class="more">${ts.length}개</span></h2>${ts.map(postCard).join('') || '<div class="card empty">아직 올라온 한마디가 없습니다.</div>'}`;
+  view.innerHTML = `${top('소통')}${talkSeg('')}${talkBox()}<h2>이야기 <span class="more">${ts.length}개</span></h2>${ts.map(postCard).join('') || '<div class="card empty">아직 올라온 한마디가 없습니다.</div>'}`;
   bindTalk(talkPage);
+}
+
+// ---------- 사진첩: 사진첩(행사·모임)마다 사진을 모은다. 올릴 때 줄여서(큰 2048px, 작은 480px) 저장 공간을 아낀다 ----------
+async function shrink(file, max) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((res, rej) => c.toBlob((b) => b ? res(b) : rej(new Error('사진을 줄이지 못했습니다')), 'image/jpeg', 0.85));
+}
+async function photosPage() {
+  const [as, ps] = await Promise.all([api.albums(), api.photos()]);
+  const cover = {}, cnt = {};
+  ps.forEach((p) => { cnt[p.album_id] = (cnt[p.album_id] || 0) + 1; cover[p.album_id] ??= thumb(p.path); });
+  const u = await api.urls(Object.values(cover));
+  view.innerHTML = `${top('사진', `<a class="btn sm" href="#/photos/new">${ic('plus', 'sm')} 사진첩</a>`)}
+    ${as.length ? `<div class="albums">${as.map((a) => `<a class="album" href="#/photos/${a.id}"><div class="cv">${cover[a.id] ? `<img src="${esc(u[cover[a.id]] || '')}" alt="" loading="lazy">` : ic('image')}</div>
+      <b>${esc(a.title)}</b><small>${a.taken_on ? md(a.taken_on) + ' · ' : ''}${cnt[a.id] || 0}장</small></a>`).join('')}</div>`
+    : `<div class="card soon">${ic('image')}<p><b>아직 사진첩이 없습니다</b></p><p class="small muted">행사·촬영이 끝나면 사진첩을 만들고 사진을 함께 모아 주세요.</p></div>`}`;
+}
+function albumForm() {
+  view.innerHTML = `${backTop('#/photos', '새 사진첩')}<form class="form card" id="f">
+    <label>사진첩 이름<input name="title" required maxlength="60" placeholder="예: 가을 정기 촬영"></label>
+    <label>찍은 날<input type="date" name="taken_on" value="${ymd(new Date())}"></label>
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">만들기</button></form>`;
+  const f = $('#f');
+  f.onsubmit = async (e) => {
+    e.preventDefault(); $('#go').disabled = true;
+    try { const a = await api.addAlbum({ title: f.title.value.trim(), taken_on: f.taken_on.value || null }); toast('사진첩을 만들었습니다. 사진을 올려 주세요'); go('#/photos/' + a.id); }
+    catch (err) { $('#go').disabled = false; $('#msg').textContent = '만들지 못했습니다: ' + err.message; }
+  };
+}
+async function albumPage(id) {
+  const a = (await api.albums()).find((x) => x.id === id);
+  if (!a) { view.innerHTML = backTop('#/photos', '사진첩') + '<div class="card empty">지워졌거나 없는 사진첩입니다.</div>'; return; }
+  const ps = (await api.photos()).filter((p) => p.album_id === id), u = await api.urls(ps.map((p) => thumb(p.path)));
+  view.innerHTML = `${backTop('#/photos', esc(a.title))}
+    <p class="small muted" style="margin:0 2px 12px">${a.taken_on ? day(a.taken_on) + ' · ' : ''}${esc(pname(a.member_id))} 만듦 · ${ps.length}장</p>
+    <label class="btn y full" style="margin-bottom:6px">${ic('plus', 'sm')} 사진 올리기<input type="file" id="up" accept="image/*" multiple hidden></label>
+    <p class="small muted" id="prog" role="status" style="text-align:center;min-height:18px"></p>
+    ${ps.length ? `<div class="grid">${ps.map((p, i) => `<button class="ph" data-i="${i}" aria-label="사진 ${i + 1} 크게 보기"><img src="${esc(u[thumb(p.path)] || '')}" alt="" loading="lazy"></button>`).join('')}</div>` : '<div class="card empty">첫 사진을 올려 주세요. 여러 장을 한 번에 고를 수 있습니다.</div>'}
+    ${a.member_id === me.id || isAdmin() ? '<p style="margin-top:20px"><button class="btn danger sm" id="del">사진첩 지우기</button></p>' : ''}`;
+  $('#up').onchange = async (e) => {
+    const fs = [...e.target.files]; let n = 0, bad = 0;
+    for (const f of fs) {
+      $('#prog').textContent = `올리는 중… ${n + bad + 1} / ${fs.length}`;
+      try { await api.addPhoto(id, await shrink(f, 2048), await shrink(f, 480)); n++; } catch (err) { console.error(err); bad++; }
+    }
+    toast(bad ? `${n}장 올림 · ${bad}장은 올리지 못했습니다` : `${n}장 올렸습니다`); albumPage(id);
+  };
+  $$('.ph').forEach((b) => b.onclick = () => viewer(ps, +b.dataset.i, a));
+  $('#del')?.addEventListener('click', async () => { if (!confirm(`'${a.title}' 사진첩과 사진 ${ps.length}장을 모두 지울까요? 되돌릴 수 없습니다.`)) return; await api.delAlbum(id); toast('지웠습니다'); go('#/photos'); });
+}
+async function viewer(ps, i, a) {
+  const p = ps[i], u = (await api.urls([p.path]))[p.path] || '';
+  let el = $('#lb');
+  if (!el) { el = document.createElement('div'); el.id = 'lb'; el.className = 'lb'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '사진 크게 보기'); document.body.append(el); }
+  const canDel = p.member_id === me.id || a.member_id === me.id || isAdmin();
+  el.innerHTML = `<div class="lb-top"><span>${i + 1} / ${ps.length} · ${esc(pname(p.member_id))}</span>
+      <a class="btn ghost sm" href="${esc(u)}" target="_blank" rel="noopener">원본</a>${canDel ? '<button class="btn danger sm" id="lbdel">지우기</button>' : ''}<button class="btn sm y" id="lbx">닫기</button></div>
+    <img src="${esc(u)}" alt="">
+    ${i > 0 ? `<button class="lb-nav l" id="lbp" aria-label="이전 사진">${ic('back')}</button>` : ''}${i < ps.length - 1 ? `<button class="lb-nav r" id="lbn" aria-label="다음 사진">${ic('next')}</button>` : ''}`;
+  const close = () => el.remove(), move = (d) => { if (ps[i + d]) viewer(ps, i + d, a); };
+  $('#lbx').onclick = close; $('#lbp')?.addEventListener('click', () => move(-1)); $('#lbn')?.addEventListener('click', () => move(1));
+  let x0 = null; el.ontouchstart = (e) => { x0 = e.touches[0].clientX; };
+  el.ontouchend = (e) => { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) move(dx < 0 ? 1 : -1); };
+  document.onkeydown = (e) => { if (!$('#lb')) return; if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft') move(-1); if (e.key === 'ArrowRight') move(1); };
+  $('#lbdel')?.addEventListener('click', async () => { if (!confirm('이 사진을 지울까요?')) return; await api.delPhoto(p); close(); toast('지웠습니다'); albumPage(a.id); });
+  $('#lbx').focus();
+}
+
+// ---------- 투표: 부원 누구나 만든다. 고르면 결과와 누가 골랐는지 보인다 ----------
+const talkSeg = (t) => `<nav class="seg"><a href="#/talk" class="${t ? '' : 'on'}">이야기</a><a href="#/talk/poll" class="${t ? 'on' : ''}">투표</a></nav>`;
+const pollOpen = (p) => !p.closed && (!p.closes_on || p.closes_on >= ymd(new Date()));
+const redo = new Set();   // '다시 고르기'를 누른 투표
+async function pollsPage() {
+  const [ps, vs] = await Promise.all([api.polls(), api.votes()]);
+  ps.sort((a, b) => pollOpen(b) - pollOpen(a) || b.created_at.localeCompare(a.created_at));
+  view.innerHTML = `${top('소통', `<a class="btn sm" href="#/talk/poll/new">${ic('plus', 'sm')} 투표 만들기</a>`)}${talkSeg('poll')}
+    ${ps.map((p) => pollCard(p, vs.filter((v) => v.poll_id === p.id))).join('') || '<div class="card empty">아직 투표가 없습니다. 모임 날짜나 장소를 투표로 정해 보세요.</div>'}`;
+  $$('form.poll').forEach((f) => f.onsubmit = async (e) => {
+    e.preventDefault();
+    const cs = $$('input:checked', f).map((x) => +x.value);
+    if (!cs.length) { toast('하나 이상 골라 주세요'); return; }
+    f.querySelector('button').disabled = true;
+    try { await api.vote(f.dataset.id, cs); redo.delete(f.dataset.id); toast('투표했습니다'); pollsPage(); }
+    catch (err) { f.querySelector('button').disabled = false; toast('투표하지 못했습니다: ' + err.message); }
+  });
+  $$('[data-redo]').forEach((b) => b.onclick = () => { redo.add(b.dataset.redo); pollsPage(); });
+  $$('[data-close]').forEach((b) => b.onclick = async () => { if (!confirm('이 투표를 마감할까요? 더는 고를 수 없습니다.')) return; await api.savePoll(b.dataset.close, { closed: true }); toast('마감했습니다'); pollsPage(); });
+  $$('[data-del-poll]').forEach((b) => b.onclick = async () => { if (!confirm('이 투표를 지울까요? 결과도 함께 지워집니다.')) return; await api.delPoll(b.dataset.delPoll); toast('지웠습니다'); pollsPage(); });
+}
+function pollCard(p, vs) {
+  const open = pollOpen(p), mine = vs.filter((v) => v.member_id === me.id).map((v) => v.choice);
+  const voters = new Set(vs.map((v) => v.member_id)).size, own = p.member_id === me.id || isAdmin();
+  const left = p.closes_on ? dday(p.closes_on) : null;
+  const head = `<div class="poll-h"><b>${esc(p.title)}</b><div class="small muted">${esc(pname(p.member_id))} · ${voters}명 참여${p.multi ? ' · 여러 개 선택' : ''}</div>
+    ${open ? (left !== null ? `<span class="dday ${left <= 2 ? 'hot' : ''}">${left ? 'D-' + left : '오늘 마감'}</span>` : '') : '<span class="dday end">마감</span>'}</div>`;
+  const tail = `${open && own ? `<button class="btn ghost sm" data-close="${p.id}">마감하기</button>` : ''}${own ? `<button class="btn ghost sm" data-del-poll="${p.id}">지우기</button>` : ''}`;
+  if (open && (!mine.length || redo.has(p.id))) return `<form class="card poll" data-id="${p.id}">${head}
+    ${p.options.map((o, i) => `<label class="pv-pick"><input type="${p.multi ? 'checkbox' : 'radio'}" name="c" value="${i}" ${mine.includes(i) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}
+    <div class="btns" style="margin-top:10px"><button class="btn y">투표하기</button>${tail}</div></form>`;
+  const n = p.options.map((_, i) => vs.filter((v) => v.choice === i)), max = Math.max(1, ...n.map((x) => x.length));
+  return `<div class="card poll">${head}
+    ${p.options.map((o, i) => `<div class="pv ${mine.includes(i) ? 'me' : ''}"><div class="pv-bar"><i style="width:${Math.round(n[i].length / max * 100)}%"></i><span>${mine.includes(i) ? ic('check', 'sm') : ''}${esc(o)}</span><b>${n[i].length}</b></div>
+      ${n[i].length ? `<div class="pv-who">${n[i].map((v) => esc(pname(v.member_id))).join(', ')}</div>` : ''}</div>`).join('')}
+    <div class="btns" style="margin-top:10px">${open ? `<button class="btn ghost sm" data-redo="${p.id}">다시 고르기</button>` : ''}${tail}</div></div>`;
+}
+function pollForm() {
+  const optIn = (i) => `<input name="o" maxlength="60" placeholder="항목 ${i + 1}" aria-label="항목 ${i + 1}">`;
+  view.innerHTML = `${backTop('#/talk/poll', '투표 만들기')}<form class="form card" id="f">
+    <label>무엇을 정할까요?<input name="title" required maxlength="120" placeholder="예: 송년회 날짜 정해요"></label>
+    <div class="small" style="font-weight:700;margin-bottom:-4px">항목 (2~10개)</div><div id="opts" class="pv-opts">${[0, 1, 2].map(optIn).join('')}</div>
+    <button type="button" class="btn ghost sm" id="addo">${ic('plus', 'sm')} 항목 더하기</button>
+    <label class="check"><input type="checkbox" name="multi">여러 개 고를 수 있게</label>
+    <label>마감일 (비우면 직접 마감할 때까지)<input type="date" name="closes_on" min="${ymd(new Date())}"></label>
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">투표 올리기</button></form>`;
+  const f = $('#f');
+  $('#addo').onclick = () => { const k = $$('#opts input').length; if (k >= 10) { toast('항목은 10개까지입니다'); return; } $('#opts').insertAdjacentHTML('beforeend', optIn(k)); $$('#opts input')[k].focus(); };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const options = $$('#opts input').map((x) => x.value.trim()).filter(Boolean);
+    if (options.length < 2) { $('#msg').textContent = '항목을 두 개 이상 적어 주세요.'; return; }
+    if (new Set(options).size !== options.length) { $('#msg').textContent = '같은 항목이 두 번 있습니다.'; return; }
+    $('#go').disabled = true;
+    try { await api.addPoll({ title: f.title.value.trim(), options, multi: f.multi.checked, closes_on: f.closes_on.value || null }); toast('투표를 올렸습니다'); go('#/talk/poll'); }
+    catch (err) { $('#go').disabled = false; $('#msg').textContent = '올리지 못했습니다: ' + err.message; }
+  };
 }
 
 function soonPage(title, icon, text) {
