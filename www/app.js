@@ -132,6 +132,7 @@ if (DEMO) {
     events: async () => events.map((x) => ({ ...x })),
     addEvent: async (p) => { events.push({ ...p, id: nid() }); },
     delEvent: async (id) => { events.splice(events.findIndex((x) => x.id === id), 1); },
+    saveEvent: async (id, p) => { Object.assign(events.find((x) => x.id === id), p); },
     contests: async () => contests.map((x) => ({ ...x })),
     addContest: async (p) => { const x = { ...p, id: nid(), author_id: myId(), created_at: stamp() }; contests.push(x); return x; },
     delContest: async (id) => { contests.splice(contests.findIndex((x) => x.id === id), 1); },
@@ -190,6 +191,7 @@ if (DEMO) {
     events: async () => ok(await sb.from('events').select('*').order('starts_at').limit(500)),
     addEvent: async (p) => ok(await sb.from('events').insert(p)),
     delEvent: async (id) => ok(await sb.from('events').delete().eq('id', id)),
+    saveEvent: async (id, p) => ok(await sb.from('events').update(p).eq('id', id)),
     contests: async () => ok(await sb.from('contests').select('*').order('deadline').limit(500)),
     addContest: async (p) => ok(await sb.from('contests').insert(p).select().single()),
     delContest: async (id) => ok(await sb.from('contests').delete().eq('id', id)),
@@ -273,7 +275,7 @@ async function page() {
     await loadPeople();
     const [, a, b] = h.split('/');
     if (a === 'n') return b === 'new' && isAdmin() ? noticeForm() : h.split('/')[3] === 'edit' && isAdmin() ? noticeForm(b) : noticePage(b);
-    if (a === 'events') return b === 'new' && isAdmin() ? eventForm() : eventsPage();
+    if (a === 'events') return b && isAdmin() ? eventForm(b === 'new' ? null : b) : eventsPage();
     if (a === 'c') return b === 'new' ? contestForm() : b === 'r' || b === 'mine' ? contestsPage(b) : b ? contestPage(b) : contestsPage('');
     if (a === 'r') return b?.startsWith('new') ? recruitForm(new URLSearchParams(h.split('?')[1]).get('c')) : recruitPage(b);
     if (a === 'photos') return b === 'new' ? albumForm() : b ? albumPage(b) : photosPage();
@@ -426,7 +428,7 @@ async function home() {
     <div class="list">${thisMonth.map((e) => evRow(e)).join('') || '<div class="empty">이번 달 남은 일정이 없습니다.</div>'}</div>`;
   bindTalk(home);
 }
-const evRow = (e, del) => { const x = new Date(e.starts_at); return `<div class="row"><div class="date"><b>${x.getDate()}</b><small>${WD[x.getDay()]}</small></div><div class="tt">${esc(e.title)}<div class="small muted" style="font-weight:400">${when(e.starts_at).replace(/^\d+월 \d+일\(.\) /, '')}${e.place ? ' · ' + esc(e.place) : ''}</div></div><span class="tag">${esc(e.kind)}</span>${del && isAdmin() ? `<button class="btn ghost sm" data-del-ev="${e.id}" aria-label="${esc(e.title)} 지우기">지우기</button>` : ''}</div>`; };
+const evRow = (e, del) => { const x = new Date(e.starts_at); return `<div class="row"><div class="date"><b>${x.getDate()}</b><small>${WD[x.getDay()]}</small></div><div class="tt">${esc(e.title)}<div class="small muted" style="font-weight:400">${when(e.starts_at).replace(/^\d+월 \d+일\(.\) /, '')}${e.place ? ' · ' + esc(e.place) : ''}</div></div><span class="tag">${esc(e.kind)}</span>${del && isAdmin() ? `<a class="btn ghost sm" href="#/events/${e.id}" aria-label="${esc(e.title)} 고치기">고치기</a><button class="btn ghost sm" data-del-ev="${e.id}" aria-label="${esc(e.title)} 지우기">지우기</button>` : ''}</div>`; };
 
 async function noticePage(id) {
   const x = (await api.notices()).find((n) => n.id === id);
@@ -464,18 +466,22 @@ async function eventsPage() {
     ${isAdmin() ? `<a class="fab" href="#/events/new">${ic('plus')} 일정 넣기</a>` : ''}`;
   $$('[data-del-ev]').forEach((b) => b.onclick = async () => { if (!confirm('이 일정을 지울까요?')) return; await api.delEvent(b.dataset.delEv); toast('지웠습니다'); eventsPage(); });
 }
-function eventForm() {
-  view.innerHTML = `${backTop('#/events', '일정 넣기')}<form class="form card" id="f">
+async function eventForm(id) {
+  const x = id ? (await api.events()).find((e) => e.id === id) : null;
+  if (id && !x) return go('#/events');
+  view.innerHTML = `${backTop('#/events', id ? '일정 고치기' : '일정 넣기')}<form class="form card" id="f">
     <label>이름<input name="title" required maxlength="120" placeholder="한강 야경 드론 출사"></label>
     <label>날짜·시각<input type="datetime-local" name="starts_at" required></label>
     <label>장소 <span class="opt">선택</span><input name="place" maxlength="120"></label>
     <fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-size:14px;font-weight:700">종류</legend>
       <div class="choices">${KINDS.map((k, i) => `<label><input type="radio" name="kind" value="${k}" ${i ? '' : 'checked'}><span>${k}</span></label>`).join('')}</div></fieldset>
-    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">넣기</button></form>`;
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">${id ? '고친 내용 저장' : '넣기'}</button></form>`;
   const f = $('#f');
+  if (x) { const d = new Date(x.starts_at); f.title.value = x.title; f.starts_at.value = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); f.place.value = x.place || ''; f.kind.value = x.kind; }
   f.onsubmit = async (e) => {
     e.preventDefault(); $('#go').disabled = true;
-    try { await api.addEvent({ title: f.title.value.trim(), starts_at: new Date(f.starts_at.value).toISOString(), place: f.place.value.trim(), kind: f.kind.value }); toast('일정을 넣었습니다'); go('#/events'); }
+    const p = { title: f.title.value.trim(), starts_at: new Date(f.starts_at.value).toISOString(), place: f.place.value.trim(), kind: f.kind.value };
+    try { if (id) { await api.saveEvent(id, p); toast('고쳤습니다'); } else { await api.addEvent(p); toast('일정을 넣었습니다'); } go('#/events'); }
     catch (err) { $('#go').disabled = false; $('#msg').textContent = '넣지 못했습니다: ' + err.message; }
   };
 }
