@@ -417,7 +417,9 @@ async function home() {
   const thisMonth = next.filter((e) => ymd(e.starts_at).slice(0, 7) === month);
   ns.sort((a, b) => b.pinned - a.pinned || b.created_at.localeCompare(a.created_at));
   const n = next[0];
+  const askPush = 'PushManager' in window && Notification.permission === 'default';   // 아직 알림을 안 켠 부원에게 한 줄
   view.innerHTML = `<div class="top"><a href="#/" class="brand">${MARK}<span class="han">風流</span><small>PUNGLYU</small></a></div>
+    ${askPush ? '<a class="card" href="#/me" style="display:block;text-decoration:none;color:inherit;background:var(--yellow)"><b>새 글 알림 켜기 →</b><div class="small">공지·일정·투표가 올라오면 휴대폰으로 알려 드립니다. 내 정보에서 켜 주세요.</div></a>' : ''}
     ${talkBox()}${ts.slice(0, 2).map(postCard).join('')}<p class="small" style="margin:-2px 0 18px;text-align:right"><a href="#/talk">소통 더 보기 →</a></p>
     ${n ? `<a class="hero" href="#/events" style="display:block;text-decoration:none"><img class="bg" src="logo.svg" alt="">
       <div class="k">다가오는 ${esc(n.kind)}</div><div class="t">${esc(n.title)}</div><div class="m">${when(n.starts_at)}${n.place ? ' · ' + esc(n.place) : ''}</div></a>`
@@ -791,9 +793,9 @@ function mePage() {
       <div class="btns" style="margin-top:14px"><a class="btn ghost sm" href="#/edit">고치기</a><a class="btn ghost sm" href="#/password">비밀번호 바꾸기</a><button class="btn ghost sm" id="out">로그아웃</button></div></div>
     <p class="small muted">휴대전화·학번·이메일은 나와 관리자만 봅니다. <a href="#/privacy">개인정보 안내</a></p>
     ${isAdmin() ? `<h2>관리자</h2><div class="list"><a class="row" href="#/admin"><span class="tt">가입 승인</span><span class="dt">→</span></a><a class="row" href="#/admin/list"><span class="tt">부원 명부 · 직함 · 관리자 지정</span><span class="dt">→</span></a></div>
-      <div id="push"></div><p class="small muted">단체 메일은 다음 단계에서 엽니다.</p>` : ''}`;
+      <p class="small muted">단체 메일은 다음 단계에서 엽니다.</p>` : ''}<div id="push"></div>`;
   $('#out').onclick = signOut;
-  if (isAdmin()) pushCard($('#push'));
+  pushCard($('#push'));
 }
 
 // ---------- 관리자 휴대폰 알림: 새 가입 신청이 오면 알려 줌(보내는 쪽 supabase/functions/notify-new-member). 협회 앱에서 옮김 ----------
@@ -806,8 +808,8 @@ async function pushCard(box) {
   const sub = reg && Notification.permission === 'granted' ? await reg.pushManager.getSubscription() : null;
   const iosBrowser = isIOS && !standalone();
   box.innerHTML = `<div class="card"><b>휴대폰 알림</b>${sub
-    ? '<p class="small" style="margin:6px 0 0">이 휴대폰에 알림이 켜져 있습니다. 새 가입 신청이 들어오면 알려 드립니다. <button class="btn sm ghost" id="pushOff">끄기</button></p>'
-    : `<p class="small" style="margin:6px 0 10px">새 가입 신청이 들어오면 이 휴대폰으로 알려 드립니다.${iosBrowser ? ' 아이폰은 먼저 사파리에서 <b>공유 → 홈 화면에 추가</b>로 설치한 뒤, 설치한 앱에서 켜 주세요.' : !reg ? ' 이 화면에서는 알림을 켤 수 없습니다. 휴대폰 홈 화면의 <b>風流 아이콘</b>으로 열어 주세요.' : ''}</p><button class="btn" id="pushOn" ${reg && !iosBrowser ? '' : 'disabled'}>알림 켜기</button> <span class="small" id="pushMsg" role="status"></span>`}</div>`;
+    ? `<p class="small" style="margin:6px 0 0">이 휴대폰에 알림이 켜져 있습니다. 새 공지·일정·공모전·팀원 모집·투표·사진첩이 올라오면${isAdmin() ? ', 새 가입 신청이 들어오면' : ''} 알려 드립니다. <button class="btn sm ghost" id="pushOff">끄기</button></p>`
+    : `<p class="small" style="margin:6px 0 10px">새 공지·일정·공모전·팀원 모집·투표·사진첩이 올라오면${isAdmin() ? ', 새 가입 신청이 들어오면' : ''} 이 휴대폰으로 알려 드립니다.${iosBrowser ? ' 아이폰은 먼저 사파리에서 <b>공유 → 홈 화면에 추가</b>로 설치한 뒤, 설치한 앱에서 켜 주세요.' : !reg ? ' 이 화면에서는 알림을 켤 수 없습니다. 휴대폰 홈 화면의 <b>風流 아이콘</b>으로 열어 주세요.' : ''}</p><button class="btn" id="pushOn" ${reg && !iosBrowser ? '' : 'disabled'}>알림 켜기</button> <span class="small" id="pushMsg" role="status"></span>`}</div>`;
   const say = (t) => { const m = box.querySelector('#pushMsg'); if (m) m.textContent = t; };
   box.querySelector('#pushOff')?.addEventListener('click', async () => { await api.removePush(sub.endpoint); await sub.unsubscribe(); pushCard(box); });
   box.querySelector('#pushOn')?.addEventListener('click', async () => {
