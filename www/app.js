@@ -128,6 +128,7 @@ if (DEMO) {
     notices: async () => notices.map((x) => ({ ...x })),
     addNotice: async (p) => { notices.push({ ...p, id: nid(), created_at: stamp() }); },
     delNotice: async (id) => { notices.splice(notices.findIndex((x) => x.id === id), 1); },
+    saveNotice: async (id, p) => { Object.assign(notices.find((x) => x.id === id), p); },
     events: async () => events.map((x) => ({ ...x })),
     addEvent: async (p) => { events.push({ ...p, id: nid() }); },
     delEvent: async (id) => { events.splice(events.findIndex((x) => x.id === id), 1); },
@@ -185,6 +186,7 @@ if (DEMO) {
     notices: async () => ok(await sb.from('notices').select('*').order('created_at', { ascending: false }).limit(200)),
     addNotice: async (p) => ok(await sb.from('notices').insert(p)),
     delNotice: async (id) => ok(await sb.from('notices').delete().eq('id', id)),
+    saveNotice: async (id, p) => ok(await sb.from('notices').update(p).eq('id', id)),
     events: async () => ok(await sb.from('events').select('*').order('starts_at').limit(500)),
     addEvent: async (p) => ok(await sb.from('events').insert(p)),
     delEvent: async (id) => ok(await sb.from('events').delete().eq('id', id)),
@@ -270,7 +272,7 @@ async function page() {
     if (!hasPw()) return pwForm(false);
     await loadPeople();
     const [, a, b] = h.split('/');
-    if (a === 'n') return b === 'new' && isAdmin() ? noticeForm() : noticePage(b);
+    if (a === 'n') return b === 'new' && isAdmin() ? noticeForm() : h.split('/')[3] === 'edit' && isAdmin() ? noticeForm(b) : noticePage(b);
     if (a === 'events') return b === 'new' && isAdmin() ? eventForm() : eventsPage();
     if (a === 'c') return b === 'new' ? contestForm() : b === 'r' || b === 'mine' ? contestsPage(b) : b ? contestPage(b) : contestsPage('');
     if (a === 'r') return b?.startsWith('new') ? recruitForm(new URLSearchParams(h.split('?')[1]).get('c')) : recruitPage(b);
@@ -431,19 +433,23 @@ async function noticePage(id) {
   if (!x) { view.innerHTML = backTop('#/', '공지') + '<div class="card empty">지워졌거나 없는 공지입니다.</div>'; return; }
   view.innerHTML = `${backTop('#/', '공지')}<div class="card">${x.pinned ? '<span class="pin">고정</span>' : ''}<h1 style="margin:8px 0 4px">${esc(x.title)}</h1>
     <p class="small muted">${day(x.created_at)}</p><div class="body-text">${esc(x.body)}</div></div>
-    ${isAdmin() ? '<button class="btn danger sm" id="del">공지 지우기</button>' : ''}`;
+    ${isAdmin() ? `<div style="display:flex;gap:8px"><a class="btn ghost sm" href="#/n/${x.id}/edit">공지 고치기</a><button class="btn danger sm" id="del">공지 지우기</button></div>` : ''}`;
   if (isAdmin()) $('#del').onclick = async () => { if (!confirm('이 공지를 지울까요?')) return; await api.delNotice(id); toast('지웠습니다'); go('#/'); };
 }
-function noticeForm() {
-  view.innerHTML = `${backTop('#/', '공지 쓰기')}<form class="form card" id="f">
+async function noticeForm(id) {
+  const x = id ? (await api.notices()).find((n) => n.id === id) : null;
+  if (id && !x) return go('#/');
+  view.innerHTML = `${backTop(id ? '#/n/' + id : '#/', id ? '공지 고치기' : '공지 쓰기')}<form class="form card" id="f">
     <label>제목<input name="title" required maxlength="120"></label>
     <label>내용<textarea name="body" maxlength="5000" rows="8"></textarea></label>
     <label class="check"><input type="checkbox" name="pinned">맨 위에 고정</label>
-    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">올리기</button></form>`;
+    <p class="err" id="msg" role="alert"></p><button class="btn full" id="go">${id ? '고친 내용 저장' : '올리기'}</button></form>`;
   const f = $('#f');
+  if (x) { f.title.value = x.title; f.body.value = x.body || ''; f.pinned.checked = !!x.pinned; }
   f.onsubmit = async (e) => {
     e.preventDefault(); $('#go').disabled = true;
-    try { await api.addNotice({ title: f.title.value.trim(), body: f.body.value.trim(), pinned: f.pinned.checked }); toast('공지를 올렸습니다'); go('#/'); }
+    const p = { title: f.title.value.trim(), body: f.body.value.trim(), pinned: f.pinned.checked };
+    try { if (id) { await api.saveNotice(id, p); toast('고쳤습니다'); go('#/n/' + id); } else { await api.addNotice(p); toast('공지를 올렸습니다'); go('#/'); } }
     catch (err) { $('#go').disabled = false; $('#msg').textContent = '올리지 못했습니다: ' + err.message; }
   };
 }
